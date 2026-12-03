@@ -240,6 +240,10 @@ test.describe("Alta de secretaria con un DNI que ya existe", () => {
     const dialog = page.getByTestId("existing-user-dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("Esta persona ya está cargada en Incor")).toBeVisible();
+    // Es una oferta, no un error: no aparece ningún aviso rojo.
+    await expect(page.getByText("Secretaria ya existe")).toHaveCount(0);
+    await expect(page.getByText("Error al crear secretaria")).toHaveCount(0);
+    await expect(page.getByText("Creando secretaria...")).toHaveCount(0);
     await expect(dialog.getByText("Pacientepura, Milagros")).toBeVisible();
     await expect(dialog.getByText("45.000.001")).toBeVisible();
     await expect(dialog.getByText("Paciente", { exact: true })).toBeVisible();
@@ -292,6 +296,7 @@ test.describe("Alta de secretaria con un DNI que ya existe", () => {
     await page.getByRole("button", { name: "Confirmar" }).click();
 
     await expect(page.getByText("Secretaria ya existe")).toBeVisible();
+    await expect(page.getByText("Creando secretaria...")).toHaveCount(0);
     await expect(page.getByTestId("existing-user-dialog")).toHaveCount(0);
     expect(state.assignCalls).toEqual([]);
   });
