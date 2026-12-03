@@ -30,7 +30,8 @@ import useUserRole from "@/hooks/useRoles";
 import { motion } from "framer-motion";
 import { Heart, MapPin, Phone, User } from "lucide-react";
 import CustomDatePicker from "@/components/Date-Picker";
-import { ApiError } from "@/types/Error/ApiError";
+import { ApiError, ExistingUserInfo } from "@/types/Error/ApiError";
+import ExistingUserDialog from "./ExistingUserDialog";
 import { CreateSecretaryDto } from "@/types/Secretary/Secretary";
 
 type FormValues = z.infer<typeof SecretarySchema>;
@@ -48,6 +49,9 @@ function CreateSecretaryComponent() {
   );
   const [selectedCity, setSelectedCity] = useState<City | undefined>(undefined);
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+  const [existingUser, setExistingUser] = useState<ExistingUserInfo | null>(
+    null
+  );
 
   const handleCityChange = (city: City) => {
     if (selectedState) {
@@ -104,6 +108,13 @@ function CreateSecretaryComponent() {
           description: "La secretaria se ha creado exitosamente",
         },
         error: (error: ApiError) => {
+          if (error.response?.data?.existingUser) {
+            return {
+              title: "Esta persona ya está cargada",
+              description:
+                "El D.N.I. ya pertenece a alguien registrado en el sistema",
+            };
+          }
           if (error.response && error.response.status === 409) {
             return {
               title: "Secretaria ya existe",
@@ -121,6 +132,11 @@ function CreateSecretaryComponent() {
 
       goBack();
     } catch (error) {
+      const existing = (error as ApiError).response?.data?.existingUser;
+      if (existing) {
+        setExistingUser(existing);
+        return;
+      }
       console.error("Error en onSubmit:", error);
     }
   }
@@ -518,6 +534,14 @@ function CreateSecretaryComponent() {
           </motion.div>
         </form>
       </Form>
+      <ExistingUserDialog
+        user={existingUser}
+        onClose={() => setExistingUser(null)}
+        onAssigned={() => {
+          setExistingUser(null);
+          goBack();
+        }}
+      />
     </div>
   );
 }

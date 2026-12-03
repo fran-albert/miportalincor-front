@@ -412,8 +412,10 @@ export function AppSidebar() {
       ? "Mi consultorio"
       : "Operación";
 
-  // Si el usuario está parado en una pantalla de Sistema, el grupo arranca abierto
-  const sistemaOpenByDefault = filteredSistema.some((item) => item.url === pathname);
+  // El administrador ve Sistema abierto de entrada (queda al fondo del menú y
+  // colapsado no se encontraba); el resto, solo si está parado en una de sus pantallas.
+  const sistemaOpenByDefault =
+    isAdmin || filteredSistema.some((item) => item.url === pathname);
 
   const configUrl = isAdmin
     ? "/configuracion"

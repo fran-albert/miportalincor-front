@@ -6,12 +6,12 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 export const useStaffUsers = (params: GetStaffUsersParams = {}) => {
-  const { page = 1, limit = 20, search = "" } = params;
+  const { page = 1, limit = 20, search = "", includePatients = false } = params;
 
   const { isLoading, isError, error, data, isFetching, refetch } =
     useQuery<PaginatedStaffUsers>({
-      queryKey: ["staff-users", { page, limit, search }],
-      queryFn: () => getStaffUsers({ page, limit, search }),
+      queryKey: ["staff-users", { page, limit, search, includePatients }],
+      queryFn: () => getStaffUsers({ page, limit, search, includePatients }),
       // Mantiene la pagina anterior visible mientras carga la nueva (sin
       // parpadeo ni "recarga" al cambiar de pagina o buscar).
       placeholderData: keepPreviousData,
