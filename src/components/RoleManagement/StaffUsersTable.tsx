@@ -108,7 +108,7 @@ export const StaffUsersTable: React.FC<StaffUsersTableProps> = ({
       <PageHeader
         breadcrumbItems={breadcrumbItems}
         title="Asignar Roles a Usuarios"
-        description="Asigna o quita roles al personal del sistema"
+        description="Asigna o quita roles al personal. Para darle un rol a alguien que hoy es solo paciente, búscalo por nombre, apellido o DNI."
         icon={<UserCog className="h-6 w-6" />}
         badge={total}
       />

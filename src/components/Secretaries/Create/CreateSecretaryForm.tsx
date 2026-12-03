@@ -30,7 +30,8 @@ import useUserRole from "@/hooks/useRoles";
 import { motion } from "framer-motion";
 import { Heart, MapPin, Phone, User } from "lucide-react";
 import CustomDatePicker from "@/components/Date-Picker";
-import { ApiError } from "@/types/Error/ApiError";
+import { ApiError, ExistingUserInfo } from "@/types/Error/ApiError";
+import ExistingUserDialog from "./ExistingUserDialog";
 import { CreateSecretaryDto } from "@/types/Secretary/Secretary";
 
 type FormValues = z.infer<typeof SecretarySchema>;
@@ -38,7 +39,8 @@ type FormValues = z.infer<typeof SecretarySchema>;
 function CreateSecretaryComponent() {
   const { session } = useUserRole();
   const { addSecretaryMutation } = useSecretaryMutations();
-  const { promiseToast } = useToastContext();
+  const { showLoading, showSuccess, showError, removeToast } =
+    useToastContext();
   const form = useForm<FormValues>({
     resolver: zodResolver(SecretarySchema),
   });
@@ -48,6 +50,9 @@ function CreateSecretaryComponent() {
   );
   const [selectedCity, setSelectedCity] = useState<City | undefined>(undefined);
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+  const [existingUser, setExistingUser] = useState<ExistingUserInfo | null>(
+    null
+  );
 
   const handleCityChange = (city: City) => {
     if (selectedState) {
@@ -91,37 +96,39 @@ function CreateSecretaryComponent() {
       registeredById: String(session?.id),
     };
 
+    const loadingId = showLoading(
+      "Creando secretaria...",
+      "Por favor espera mientras procesamos tu solicitud"
+    );
+
     try {
-      const promise = addSecretaryMutation.mutateAsync(payload);
-
-      await promiseToast(promise, {
-        loading: {
-          title: "Creando secretaria...",
-          description: "Por favor espera mientras procesamos tu solicitud",
-        },
-        success: {
-          title: "¡Secretaria creada!",
-          description: "La secretaria se ha creado exitosamente",
-        },
-        error: (error: ApiError) => {
-          if (error.response && error.response.status === 409) {
-            return {
-              title: "Secretaria ya existe",
-              description: "La secretaria ya se encuentra registrada en el sistema",
-            };
-          }
-          return {
-            title: "Error al crear secretaria",
-            description:
-              error.response?.data?.message ||
-              "Ha ocurrido un error inesperado",
-          };
-        },
-      });
-
+      await addSecretaryMutation.mutateAsync(payload);
+      removeToast(loadingId);
+      showSuccess(
+        "¡Secretaria creada!",
+        "La secretaria se ha creado exitosamente"
+      );
       goBack();
     } catch (error) {
-      console.error("Error en onSubmit:", error);
+      removeToast(loadingId);
+      const apiError = error as ApiError;
+      const existing = apiError.response?.data?.existingUser;
+      if (existing) {
+        // El DNI ya es de alguien cargado: no es un error, se ofrece darle el rol.
+        setExistingUser(existing);
+        return;
+      }
+      if (apiError.response?.status === 409) {
+        showError(
+          "Secretaria ya existe",
+          "La secretaria ya se encuentra registrada en el sistema"
+        );
+        return;
+      }
+      showError(
+        "Error al crear secretaria",
+        apiError.response?.data?.message || "Ha ocurrido un error inesperado"
+      );
     }
   }
 
@@ -518,6 +525,14 @@ function CreateSecretaryComponent() {
           </motion.div>
         </form>
       </Form>
+      <ExistingUserDialog
+        user={existingUser}
+        onClose={() => setExistingUser(null)}
+        onAssigned={() => {
+          setExistingUser(null);
+          goBack();
+        }}
+      />
     </div>
   );
 }

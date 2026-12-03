@@ -13,6 +13,8 @@ const AssignRolesPage = () => {
     page,
     limit: PAGE_SIZE,
     search,
+    // Buscando aparecen también los pacientes, para poder darles un rol.
+    includePatients: true,
   });
 
   const handleSearchChange = (query: string) => {

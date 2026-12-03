@@ -27,17 +27,22 @@ export interface GetStaffUsersParams {
   page?: number;
   limit?: number;
   search?: string;
+  /** Al buscar, incluye también a quien es solo paciente. */
+  includePatients?: boolean;
 }
 
 export const getStaffUsers = async (
   params: GetStaffUsersParams = {}
 ): Promise<PaginatedStaffUsers> => {
-  const { page = 1, limit = 20, search } = params;
+  const { page = 1, limit = 20, search, includePatients } = params;
+  const term = search?.trim();
   const response = await apiIncorHC.get<PaginatedStaffUsers>("/users/staff", {
     params: {
       page,
       limit,
-      ...(search && search.trim() ? { search: search.trim() } : {}),
+      ...(term ? { search: term } : {}),
+      // Sin búsqueda la API lo ignora: no se manda.
+      ...(term && includePatients ? { includePatients: true } : {}),
     },
   });
   return response.data;
