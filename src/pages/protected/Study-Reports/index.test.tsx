@@ -1298,6 +1298,40 @@ describe("StudyReportsPage — informe de densitometría", () => {
     expect(optionLabels()).toEqual(["Ecografía renal bilateral"]);
   });
 
+  it("con los dos tipos en la cola se puede filtrar por Ecografía o Densitometría", async () => {
+    getMyStudyReports.mockResolvedValue([densito, eco, { ...eco, sourceInboxItemId: "item-eco-2", patientName: "PEREZ LUZ" }]);
+    getStudyReportTemplates.mockResolvedValue([ecoTemplate, densitoTemplate]);
+
+    renderPage();
+    await screen.findByText("GARCIA ANA");
+    const filtro = screen.getByRole("group", { name: "Filtrar por tipo de estudio" });
+    expect(within(filtro).getByRole("button", { name: "Todos (3)" })).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(within(filtro).getByRole("button", { name: "Densitometría (1)" }));
+    expect(screen.getByText("GARCIA ANA")).toBeInTheDocument();
+    expect(screen.queryByText("ORAZI EMMA")).toBeNull();
+    expect(screen.queryByText("PEREZ LUZ")).toBeNull();
+
+    await userEvent.click(within(filtro).getByRole("button", { name: "Ecografía (2)" }));
+    expect(screen.queryByText("GARCIA ANA")).toBeNull();
+    expect(screen.getByText("ORAZI EMMA")).toBeInTheDocument();
+    expect(screen.getByText("PEREZ LUZ")).toBeInTheDocument();
+
+    await userEvent.click(within(filtro).getByRole("button", { name: "Todos (3)" }));
+    expect(screen.getByText("GARCIA ANA")).toBeInTheDocument();
+    expect(screen.getByText("ORAZI EMMA")).toBeInTheDocument();
+  });
+
+  it("con un solo tipo de estudio en la cola no aparece el filtro", async () => {
+    getMyStudyReports.mockResolvedValue([eco]);
+    getStudyReportTemplates.mockResolvedValue([ecoTemplate]);
+
+    renderPage();
+    await screen.findByText("ORAZI EMMA");
+
+    expect(screen.queryByRole("group", { name: "Filtrar por tipo de estudio" })).toBeNull();
+  });
+
   it("con una API anterior (sin modalidad) todo se sigue tratando como ecografía", async () => {
     const ecoViejo: Record<string, unknown> = { ...eco };
     delete ecoViejo.modality;

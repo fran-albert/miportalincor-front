@@ -51,7 +51,13 @@ import { ClaimOrphanDialog } from "@/components/StudyReport/ClaimOrphanDialog";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PillTabsList, PillTabsTrigger } from "@/components/ui/pill-tabs";
-import type { OrphanStudy } from "@/types/StudyReport/StudyReport.types";
+import type {
+  OrphanStudy,
+  StudyReportModality,
+} from "@/types/StudyReport/StudyReport.types";
+
+type ModalityFilter = "ALL" | StudyReportModality;
+const MODALITY_FILTERS: StudyReportModality[] = ["ECO", "DENSITOMETRIA"];
 
 const reportsQueryKey = ["study-reports", "mine"] as const;
 const orphansQueryKey = ["study-reports", "orphans"] as const;
@@ -557,6 +563,7 @@ export default function StudyReportsPage() {
   const [splitItem, setSplitItem] = useState<StudyReportListItem | null>(null);
   const [claimItem, setClaimItem] = useState<OrphanStudy | null>(null);
   const [tab, setTab] = useState<"mine" | "orphans">("mine");
+  const [modalityFilter, setModalityFilter] = useState<ModalityFilter>("ALL");
   const queryClient = useQueryClient();
   const reports = useQuery({
     queryKey: reportsQueryKey,
@@ -588,6 +595,29 @@ export default function StudyReportsPage() {
     },
     onError: () => toast.error("No se pudo dividir el estudio"),
   });
+  const queue = useMemo(() => reports.data ?? [], [reports.data]);
+  const modalityCounts = useMemo(() => {
+    const counts: Record<StudyReportModality, number> = {
+      ECO: 0,
+      DENSITOMETRIA: 0,
+    };
+    for (const item of queue) counts[modalityOf(item)] += 1;
+    return counts;
+  }, [queue]);
+  // El filtro solo tiene sentido con los dos tipos en la cola; si uno se
+  // vacía (se firmó el último), se vuelve a mostrar todo.
+  const hasBothModalities =
+    modalityCounts.ECO > 0 && modalityCounts.DENSITOMETRIA > 0;
+  const activeModality: ModalityFilter = hasBothModalities
+    ? modalityFilter
+    : "ALL";
+  const visibleQueue = useMemo(
+    () =>
+      activeModality === "ALL"
+        ? queue
+        : queue.filter((item) => modalityOf(item) === activeModality),
+    [queue, activeModality],
+  );
   const noShowMutation = useMutation({
     mutationFn: (sourceInboxItemId: string) => markStudyNoShow(sourceInboxItemId),
     onSuccess: () => {
@@ -739,11 +769,38 @@ export default function StudyReportsPage() {
               </PillTabsTrigger>
             </PillTabsList>
 
-            <TabsContent value="mine" className="mt-4">
+            <TabsContent value="mine" className="mt-4 space-y-3">
+              {hasBothModalities && (
+                <div
+                  role="group"
+                  aria-label="Filtrar por tipo de estudio"
+                  className="flex flex-wrap gap-2"
+                >
+                  <Button
+                    size="sm"
+                    variant={activeModality === "ALL" ? "default" : "outline"}
+                    aria-pressed={activeModality === "ALL"}
+                    onClick={() => setModalityFilter("ALL")}
+                  >
+                    Todos ({queue.length})
+                  </Button>
+                  {MODALITY_FILTERS.map((modality) => (
+                    <Button
+                      key={modality}
+                      size="sm"
+                      variant={activeModality === modality ? "default" : "outline"}
+                      aria-pressed={activeModality === modality}
+                      onClick={() => setModalityFilter(modality)}
+                    >
+                      {MODALITY_LABEL[modality]} ({modalityCounts[modality]})
+                    </Button>
+                  ))}
+                </div>
+              )}
               <div className="overflow-hidden sm:rounded-lg">
                 <DataTable
                   columns={columns}
-                  data={reports.data ?? []}
+                  data={visibleQueue}
                   getRowId={(row) =>
                     `${row.sourceInboxItemId}-${row.report?.id ?? "new"}`
                   }
