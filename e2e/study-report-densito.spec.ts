@@ -153,6 +153,30 @@ test.describe("Informe densito: la densitometría se informa desde la bandeja", 
     await expect(eco.getByRole("button", { name: "Dividir" })).toBeVisible();
   });
 
+  test("el filtro separa ecografías de densitometrías", async ({ page }) => {
+    await setup(page);
+    await page.goto("/mis-estudios-por-informar");
+
+    const filtro = page.getByRole("group", { name: "Filtrar por tipo de estudio" });
+    await expect(filtro.getByRole("button", { name: "Todos (5)" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    await filtro.getByRole("button", { name: "Densitometría (4)" }).click();
+    await expect(page.getByRole("row").filter({ hasText: "PRUEBA ANA" })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "PRUEBA DELIA" })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "PRUEBA LUCIA" })).toHaveCount(0);
+
+    await filtro.getByRole("button", { name: "Ecografía (1)" }).click();
+    await expect(page.getByRole("row").filter({ hasText: "PRUEBA LUCIA" })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "PRUEBA ANA" })).toHaveCount(0);
+
+    await filtro.getByRole("button", { name: "Todos (5)" }).click();
+    await expect(page.getByRole("row").filter({ hasText: "PRUEBA ANA" })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "PRUEBA LUCIA" })).toBeVisible();
+  });
+
   test("abre con 'Informe densito', se escribe libre, se guarda y se firma", async ({ page }) => {
     const state = await setup(page);
     await page.goto("/mis-estudios-por-informar");
