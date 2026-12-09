@@ -1182,3 +1182,131 @@ describe("StudyReportsPage — el buscador de sin asignar", () => {
     confirmar.mockRestore();
   });
 });
+
+describe("StudyReportsPage — informe de densitometría", () => {
+  const ecoTemplate = {
+    key: "renal",
+    label: "Ecografía renal bilateral",
+    subtypeAliases: ["Ecografia Renal"],
+    fields: [{ key: "rinon_der", label: "Riñón derecho", type: "text", required: false }],
+  };
+  const densitoTemplate = {
+    key: "generic-densitometry-report",
+    label: "Informe densito",
+    modality: "DENSITOMETRIA",
+    subtypeAliases: [],
+    fields: [
+      { key: "title", label: "Título", type: "text", required: false, default: "DENSITOMETRÍA ÓSEA" },
+      { key: "findings", label: "Hallazgos", type: "text", required: false },
+      { key: "conclusion", label: "Conclusión", type: "text", required: false },
+    ],
+  };
+  const densito = {
+    sourceInboxItemId: "item-densito",
+    report: null,
+    state: "SIN_EMPEZAR",
+    patientName: "GARCIA ANA",
+    patientDni: "11111111",
+    studyDate: "2026-12-10",
+    studyType: "Densitometría",
+    modality: "DENSITOMETRIA",
+    splitLabel: null,
+    claimed: false,
+    hasImages: false,
+  };
+  const eco = {
+    sourceInboxItemId: "item-eco",
+    report: null,
+    state: "SIN_EMPEZAR",
+    patientName: "ORAZI EMMA",
+    patientDni: "55555555",
+    studyDate: "2026-12-10",
+    studyType: "Ecografia Renal",
+    modality: "ECO",
+    splitLabel: null,
+    claimed: false,
+    hasImages: true,
+  };
+
+  const optionLabels = () =>
+    within(screen.getByLabelText("Plantilla"))
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+
+  it("una densitometría no ofrece Dividir; la ecografía de al lado sí", async () => {
+    getMyStudyReports.mockResolvedValue([densito, eco]);
+    getStudyReportTemplates.mockResolvedValue([ecoTemplate, densitoTemplate]);
+
+    renderPage();
+
+    const densitoRow = (await screen.findByText("GARCIA ANA")).closest("tr")!;
+    const ecoRow = screen.getByText("ORAZI EMMA").closest("tr")!;
+    expect(within(densitoRow).getByText("Densitometría")).toBeInTheDocument();
+    expect(within(densitoRow).getByRole("button", { name: /Informar/i })).toBeInTheDocument();
+    expect(within(densitoRow).queryByRole("button", { name: "Dividir" })).toBeNull();
+    expect(within(ecoRow).getByRole("button", { name: "Dividir" })).toBeInTheDocument();
+  });
+
+  it("abre con 'Informe densito' como única plantilla y sin campos de ecografía", async () => {
+    getMyStudyReports.mockResolvedValue([densito, eco]);
+    // La de eco va primera: si el editor no filtrara, arrancaría con esa.
+    getStudyReportTemplates.mockResolvedValue([ecoTemplate, densitoTemplate]);
+    saveStudyReportDraft.mockResolvedValue({
+      id: "report-densito",
+      templateKey: "generic-densitometry-report",
+      content: { title: "DENSITOMETRÍA ÓSEA" },
+      status: "BORRADOR",
+    });
+    getStudyReportImages.mockResolvedValue([]);
+
+    renderPage();
+    const densitoRow = (await screen.findByText("GARCIA ANA")).closest("tr")!;
+    await userEvent.click(within(densitoRow).getByRole("button", { name: /Informar/i }));
+
+    expect(await screen.findByDisplayValue("DENSITOMETRÍA ÓSEA")).toBeInTheDocument();
+    expect(optionLabels()).toEqual(["Informe densito"]);
+    expect(screen.getByLabelText("Hallazgos")).toHaveValue("");
+    expect(screen.getByLabelText("Conclusión")).toHaveValue("");
+    expect(screen.queryByLabelText("Riñón derecho")).toBeNull();
+    expect(screen.queryByLabelText("Técnica")).toBeNull();
+    // El alta del borrador ya pide el formulario de densitometría.
+    await waitFor(() =>
+      expect(saveStudyReportDraft).toHaveBeenCalledWith(
+        "item-densito",
+        "generic-densitometry-report",
+        expect.any(Object),
+      ),
+    );
+  });
+
+  it("una ecografía no ofrece el informe de densitometría", async () => {
+    getMyStudyReports.mockResolvedValue([densito, eco]);
+    getStudyReportTemplates.mockResolvedValue([densitoTemplate, ecoTemplate]);
+    saveStudyReportDraft.mockResolvedValue({
+      id: "report-eco",
+      templateKey: "renal",
+      content: { rinon_der: "Normal." },
+      status: "BORRADOR",
+    });
+    getStudyReportImages.mockResolvedValue([]);
+
+    renderPage();
+    const ecoRow = (await screen.findByText("ORAZI EMMA")).closest("tr")!;
+    await userEvent.click(within(ecoRow).getByRole("button", { name: /Informar/i }));
+
+    expect(await screen.findByDisplayValue("Normal.")).toBeInTheDocument();
+    expect(optionLabels()).toEqual(["Ecografía renal bilateral"]);
+  });
+
+  it("con una API anterior (sin modalidad) todo se sigue tratando como ecografía", async () => {
+    const ecoViejo: Record<string, unknown> = { ...eco };
+    delete ecoViejo.modality;
+    getMyStudyReports.mockResolvedValue([ecoViejo]);
+    getStudyReportTemplates.mockResolvedValue([ecoTemplate]);
+
+    renderPage();
+
+    const row = (await screen.findByText("ORAZI EMMA")).closest("tr")!;
+    expect(within(row).getByRole("button", { name: "Dividir" })).toBeInTheDocument();
+  });
+});
