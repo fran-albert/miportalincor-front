@@ -2,10 +2,16 @@ export type StudyReportState = "SIN_EMPEZAR" | "BORRADOR";
 export type StudyReportStatus = "BORRADOR" | "FIRMADO";
 export type StudyReportFieldType = "text" | "number" | "select";
 
+/**
+ * Qué estudio se informa. Ausente (API anterior al campo) = ecografía, que es
+ * todo lo que había.
+ */
+export type StudyReportModality = "ECO" | "DENSITOMETRIA";
+
 export interface StudyReportField { key: string; label: string; type: StudyReportFieldType; required: boolean; options?: string[]; default?: string; }
-export interface StudyReportTemplate { key: string; label: string; subtypeAliases: string[]; fields: StudyReportField[]; }
+export interface StudyReportTemplate { key: string; label: string; /** Para qué estudio es el formulario. Ausente = ecografía. */ modality?: StudyReportModality; subtypeAliases: string[]; fields: StudyReportField[]; }
 export interface StudyReport { id: string; templateKey: string; content: Record<string, unknown>; status: StudyReportStatus; signedAt?: string | null; }
-export interface StudyReportListItem { sourceInboxItemId: string; report: StudyReport | null; state: StudyReportState; patientName: string | null; patientDni: string | null; studyDate: string | null; studyType: string | null; splitLabel: string | null; claimed: boolean; /** Falso si el estudio se abrió desde el turno y todavía no llegaron las imágenes. Ausente (API anterior) = con imágenes. */ hasImages?: boolean; }
+export interface StudyReportListItem { sourceInboxItemId: string; report: StudyReport | null; state: StudyReportState; patientName: string | null; patientDni: string | null; studyDate: string | null; studyType: string | null; /** Ausente = ecografía. Una densitometría solo ofrece su informe y no se divide. */ modality?: StudyReportModality; splitLabel: string | null; claimed: boolean; /** Falso si el estudio se abrió desde el turno y todavía no llegaron las imágenes. Ausente (API anterior) = con imágenes. */ hasImages?: boolean; }
 
 /**
  * Un estudio que llegó del ecógrafo sin poder atribuirse a nadie.

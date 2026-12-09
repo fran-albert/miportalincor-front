@@ -34,6 +34,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { StudyReportImagesGallery } from "@/components/StudyReport/StudyReportImagesGallery";
 import { applyStudyReportField } from "@/common/helpers/study-report-content";
 import { buildTemplateDefaults } from "./template-defaults.helpers";
+import {
+  MODALITY_LABEL,
+  modalityOf,
+  templatesForModality,
+} from "./study-modality.helpers";
 import type {
   StudyReportField,
   StudyReportListItem,
@@ -98,7 +103,9 @@ const getStudyReportColumns = ({
     // Para un informe dividido, el "tipo" es el nombre que le puso la médica
     // (splitLabel); si no está dividido, el subtipo del turno.
     cell: ({ row }) =>
-      row.original.splitLabel ?? row.original.studyType ?? "Ecografía",
+      row.original.splitLabel ??
+      row.original.studyType ??
+      MODALITY_LABEL[modalityOf(row.original)],
   },
   {
     accessorKey: "state",
@@ -155,7 +162,10 @@ const getStudyReportColumns = ({
               No vino
             </Button>
           )}
-        {row.original.state === "SIN_EMPEZAR" && (
+        {/* Dividir es para el turno de eco con más de un estudio: una
+            densitometría es un solo informe. */}
+        {row.original.state === "SIN_EMPEZAR" &&
+          modalityOf(row.original) === "ECO" && (
           <Button
             size="sm"
             variant="outline"
@@ -382,7 +392,7 @@ function Editor({ item, templates, onClose }: EditorProps) {
           <p className="font-semibold">{item.patientName ?? "Paciente sin nombre"}</p>
           <p className="text-sm text-muted-foreground">
             DNI {item.patientDni ?? "—"} · {formatDate(item.studyDate)} ·{" "}
-            {item.studyType ?? "Ecografía"}
+            {item.studyType ?? MODALITY_LABEL[modalityOf(item)]}
           </p>
         </div>
         <div className="flex gap-2">
@@ -670,7 +680,15 @@ export default function StudyReportsPage() {
   );
 
   if (active && templates.data) {
-    return <Editor item={active} templates={templates.data} onClose={() => setActive(null)} />;
+    // Cada estudio ofrece solo los formularios de su modalidad: una
+    // densitometría abre con "Informe densito" y nada de ecografía.
+    return (
+      <Editor
+        item={active}
+        templates={templatesForModality(templates.data, modalityOf(active))}
+        onClose={() => setActive(null)}
+      />
+    );
   }
 
   return (
@@ -685,7 +703,7 @@ export default function StudyReportsPage() {
             { label: "Mis estudios por informar" },
           ]}
           title="Mis estudios por informar"
-          description="Ecografías listas para informar, con o sin imágenes."
+          description="Ecografías y densitometrías listas para informar, con o sin imágenes."
           icon={<FilePenLine className="h-6 w-6" />}
           actions={
             <Button
@@ -797,7 +815,7 @@ export default function StudyReportsPage() {
           {splitItem && templates.data && (
             <StudyReportSplitPanel
               itemId={splitItem.sourceInboxItemId}
-              templates={templates.data}
+              templates={templatesForModality(templates.data, "ECO")}
               isPending={splitMutation.isPending}
               onConfirm={(groups) => splitMutation.mutate(groups)}
               onCancel={() => setSplitItem(null)}
