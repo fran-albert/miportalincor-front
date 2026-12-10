@@ -2,6 +2,13 @@ import { useState, useEffect, useCallback } from "react";
 
 const STORAGE_KEY = "shift-doctor-tabs";
 
+/**
+ * Cuántas agendas quedan abiertas a la vez. Con más, la fila se vuelve
+ * inmanejable: al abrir una agenda de más se cierra la que se abrió primero.
+ * Cualquier médico se vuelve a abrir desde el buscador.
+ */
+export const MAX_OPEN_DOCTOR_TABS = 5;
+
 export interface DoctorTab {
   doctorId: number;
   doctorName: string;
@@ -27,8 +34,9 @@ export const useDoctorTabs = (): UseDoctorTabsReturn => {
       try {
         const parsed = JSON.parse(stored) as DoctorTab[];
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setTabs(parsed);
-          setActiveTab(`doctor-${parsed[0].doctorId}`);
+          const recent = parsed.slice(-MAX_OPEN_DOCTOR_TABS);
+          setTabs(recent);
+          setActiveTab(`doctor-${recent[0].doctorId}`);
         }
       } catch {
         // Ignore parse errors
@@ -48,7 +56,7 @@ export const useDoctorTabs = (): UseDoctorTabsReturn => {
         setActiveTab(`doctor-${doctor.doctorId}`);
         return prev;
       }
-      return [...prev, doctor];
+      return [...prev, doctor].slice(-MAX_OPEN_DOCTOR_TABS);
     });
     setActiveTab(`doctor-${doctor.doctorId}`);
   }, []);

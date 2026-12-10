@@ -24,33 +24,34 @@ import { type DoctorTab } from "@/hooks/Appointments/useDoctorTabs";
 interface AddDoctorTabDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  excludeDoctorIds: number[];
+  /** Agendas ya abiertas: se pueden elegir igual, y elegirlas las trae al frente. */
+  openDoctorIds: number[];
   onSelectDoctor: (doctor: DoctorTab) => void;
 }
+
+const normalize = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 
 export const AddDoctorTabDialog = ({
   open,
   onOpenChange,
-  excludeDoctorIds,
+  openDoctorIds,
   onSelectDoctor,
 }: AddDoctorTabDialogProps) => {
   const [search, setSearch] = useState("");
   const { doctors, isLoading } = useDoctors({ auth: true, fetchDoctors: true });
 
-  // Filter out already open doctors and apply search
   const availableDoctors = useMemo(() => {
-    const filtered = doctors.filter(
-      (d) => !excludeDoctorIds.includes(Number(d.userId))
+    if (!search) return doctors;
+
+    const searchLower = normalize(search);
+    return doctors.filter((doctor) =>
+      normalize(`${doctor.firstName} ${doctor.lastName}`).includes(searchLower)
     );
-
-    if (!search) return filtered;
-
-    const searchLower = search.toLowerCase();
-    return filtered.filter((doctor) => {
-      const fullName = `${doctor.firstName} ${doctor.lastName}`.toLowerCase();
-      return fullName.includes(searchLower);
-    });
-  }, [doctors, excludeDoctorIds, search]);
+  }, [doctors, search]);
 
   const handleSelect = useCallback(
     (doctor: (typeof doctors)[0]) => {
@@ -69,10 +70,10 @@ export const AddDoctorTabDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Stethoscope className="h-5 w-5" />
-            Agregar Médico
+            Buscar médico
           </DialogTitle>
           <DialogDescription>
-            Selecciona un médico para ver su calendario de turnos.
+            Escribí el nombre y elegí el médico para ver su agenda.
           </DialogDescription>
         </DialogHeader>
 
@@ -91,12 +92,10 @@ export const AddDoctorTabDialog = ({
             <CommandList className="max-h-[300px]">
               {availableDoctors.length === 0 ? (
                 <CommandEmpty>
-                  {doctors.length === excludeDoctorIds.length
-                    ? "Todos los médicos ya están abiertos"
-                    : "No se encontraron médicos"}
+                  No se encontraron médicos
                 </CommandEmpty>
               ) : (
-                <CommandGroup heading="Médicos disponibles">
+                <CommandGroup heading="Médicos">
                   {availableDoctors.map((doctor) => (
                     <CommandItem
                       key={doctor.id}
@@ -104,7 +103,19 @@ export const AddDoctorTabDialog = ({
                       onSelect={() => handleSelect(doctor)}
                       className="cursor-pointer"
                     >
-                      <Check className={cn("mr-2 h-4 w-4 opacity-0")} />
+                      <Check
+                        className={cn(
+                          "mr-2 h-4 w-4",
+                          openDoctorIds.includes(Number(doctor.userId))
+                            ? "opacity-100 text-blue-600"
+                            : "opacity-0"
+                        )}
+                        aria-label={
+                          openDoctorIds.includes(Number(doctor.userId))
+                            ? "Agenda abierta"
+                            : undefined
+                        }
+                      />
                       <div className="flex flex-col">
                         <span className="font-medium">
                           {formatDoctorName(doctor)}
