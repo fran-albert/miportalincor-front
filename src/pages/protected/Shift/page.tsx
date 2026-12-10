@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useQueryClient } from "@tanstack/react-query";
 import useUserRole from "@/hooks/useRoles";
 import { useCanSelfManageSchedule } from "@/hooks/DoctorBookingSettings";
+import { useMyReportedAgendas } from "@/hooks/Doctor/useMyReportedAgendas";
 import { useState } from "react";
 import "@/components/Appointments/Calendar/big-calendar.css";
 
@@ -25,6 +26,7 @@ const ShiftsPage = () => {
   // El rol Laboratorio acota la vista a su cola aunque también sea Secretaria
   const isLaboratoryOnly = isLaboratory && !isAdmin;
   const { canSelfManage, doctorId } = useCanSelfManageSchedule();
+  const { reportedAgendas } = useMyReportedAgendas({ enabled: isPureDoctor });
   const [isQuickBookOpen, setIsQuickBookOpen] = useState(false);
 
   const handleRefresh = () => {
@@ -112,7 +114,41 @@ const ShiftsPage = () => {
       />
 
       {/* Content: diferentes vistas según rol */}
-      {isPureDoctor ? (
+      {isPureDoctor && reportedAgendas.length > 0 ? (
+        <Tabs defaultValue="own" className="min-w-0 flex-1 overflow-x-hidden">
+          <TabsList className="inline-flex h-12 items-center justify-center rounded-xl bg-gray-100 p-1.5">
+            <TabsTrigger
+              value="own"
+              className="inline-flex items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-sm font-medium transition-all data-[state=active]:bg-white data-[state=active]:text-greenPrimary data-[state=active]:shadow-md"
+            >
+              Mi agenda
+            </TabsTrigger>
+            {reportedAgendas.map((agenda) => (
+              <TabsTrigger
+                key={agenda.doctorId}
+                value={`agenda-${agenda.doctorId}`}
+                className="inline-flex items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-sm font-medium transition-all data-[state=active]:bg-white data-[state=active]:text-greenPrimary data-[state=active]:shadow-md"
+              >
+                {agenda.name || "Agenda de equipo"}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+
+          <TabsContent value="own" className="mt-6 min-w-0 overflow-x-hidden">
+            <BigCalendar autoFilterForDoctor={true} blockOnly={!canSelfManage} fixedDoctorId={canSelfManage ? doctorId : undefined} allowGuestCreation={canSelfManage} />
+          </TabsContent>
+
+          {reportedAgendas.map((agenda) => (
+            <TabsContent
+              key={agenda.doctorId}
+              value={`agenda-${agenda.doctorId}`}
+              className="mt-6 min-w-0 overflow-x-hidden"
+            >
+              <BigCalendar doctorId={agenda.doctorId} doctorName={agenda.name} readOnly />
+            </TabsContent>
+          ))}
+        </Tabs>
+      ) : isPureDoctor ? (
         <BigCalendar autoFilterForDoctor={true} blockOnly={!canSelfManage} fixedDoctorId={canSelfManage ? doctorId : undefined} allowGuestCreation={canSelfManage} />
       ) : (
         <Tabs defaultValue="calendar" className="min-w-0 flex-1 overflow-x-hidden">
