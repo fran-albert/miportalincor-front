@@ -35,7 +35,7 @@ import {
 } from "@/hooks/Appointments";
 import { getAppointmentRequestErrorMessage } from "./requestAppointmentError";
 import type { PublicAppointmentDoctor, PublicAppointmentSlot } from "@/api/Appointments";
-import { addDays, format, isAfter, isBefore, isValid, parse, startOfDay } from "date-fns";
+import { addMonths, format, isAfter, isBefore, isValid, parse, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import {
   AlertTriangle,
@@ -133,7 +133,7 @@ export function RequestAppointmentDialog({
   const integralMutation = useRequestIntegralAppointment();
 
   const minDate = useMemo(() => startOfDay(new Date()), []);
-  const maxDate = useMemo(() => addDays(minDate, 90), [minDate]);
+  const maxDate = useMemo(() => addMonths(minDate, 12), [minDate]);
 
   const {
     specialities,
@@ -656,7 +656,7 @@ export function RequestAppointmentDialog({
                     <CalendarIcon className="h-4 w-4" />
                     <AlertTitle>Sin turnos disponibles</AlertTitle>
                     <AlertDescription>
-                      No hay fechas publicadas para este profesional en los próximos 90 días.
+                      No hay fechas publicadas para este profesional en los próximos 12 meses.
                     </AlertDescription>
                   </Alert>
                 ) : (

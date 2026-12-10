@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { addDays, format, parseISO } from "date-fns";
+import { addMonths, format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { CalendarDays, Clock, User, Stethoscope } from "lucide-react";
 import {
@@ -120,7 +120,7 @@ export function RescheduleAppointmentDialog({
     [availabilityRangeStart]
   );
   const availabilityRangeEnd = useMemo(
-    () => addDays(availabilityRangeStart, 90),
+    () => addMonths(availabilityRangeStart, 12),
     [availabilityRangeStart]
   );
   const { slots: rangeSlots, isLoading: isLoadingAvailabilityRange } = useAvailableSlotsRange({
@@ -387,7 +387,7 @@ export function RescheduleAppointmentDialog({
                     ? "Buscando días con disponibilidad real del médico..."
                     : availableDates.length > 0
                       ? "Sólo se muestran fechas con horarios disponibles."
-                      : "No encontramos fechas con disponibilidad en los próximos 90 días."}
+                      : "No encontramos fechas con disponibilidad en los próximos 12 meses."}
                 </p>
               )}
             </div>
