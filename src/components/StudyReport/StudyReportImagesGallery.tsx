@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ImageOff, Maximize2 } from "lucide-react";
+import { ImageOff, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { getStudyReportImages, getStudyReportImagePreview } from "@/api/StudyReport/study-report-images.actions";
 import { Button } from "@/components/ui/button";
 import {
@@ -127,6 +127,14 @@ export const StudyReportImagesGallery = ({
     };
   }, [reloadKey, reportId]);
 
+  // Una hoja de resultados (densitometría) viene vertical y llena de números:
+  // encajada en el alto de la pantalla no se lee, así que abre a tamaño real.
+  const [actualSize, setActualSize] = useState(false);
+  const openImage = (index: number) => {
+    setActualSize(false);
+    setSelectedIndex(index);
+  };
+
   const selectedImage = useMemo(
     () =>
       selectedIndex === null ? null : state.images[selectedIndex] ?? null,
@@ -173,6 +181,8 @@ export const StudyReportImagesGallery = ({
     );
   }
 
+  const singleImage = state.images.length === 1;
+
   return (
     <>
       <div className="h-full overflow-y-auto p-4">
@@ -184,10 +194,10 @@ export const StudyReportImagesGallery = ({
             </p>
           </div>
           <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
-            {state.images.length} imágenes
+            {singleImage ? "1 imagen" : `${state.images.length} imágenes`}
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+        <div className={singleImage ? "grid grid-cols-1" : "grid grid-cols-2 gap-3 xl:grid-cols-3"}>
           {state.images.map((image, index) => (
             <div key={image.instanceId} className="space-y-1.5">
               {image.url ? (
@@ -195,13 +205,13 @@ export const StudyReportImagesGallery = ({
                   type="button"
                   variant="ghost"
                   className="group relative block h-auto w-full overflow-hidden rounded-lg border p-0 hover:ring-2 hover:ring-emerald-500"
-                  onClick={() => setSelectedIndex(index)}
+                  onClick={() => openImage(index)}
                   aria-label={`Ver imagen ${index + 1}`}
                 >
                   <img
                     src={image.url}
                     alt={`Imagen ${index + 1} del estudio`}
-                    className="aspect-square w-full object-cover"
+                    className={singleImage ? "h-auto w-full" : "aspect-square w-full object-cover"}
                     loading="lazy"
                   />
                   <span className="absolute inset-0 flex items-center justify-center bg-slate-950/0 text-white opacity-0 transition group-hover:bg-slate-950/30 group-hover:opacity-100">
@@ -231,7 +241,7 @@ export const StudyReportImagesGallery = ({
           if (!open) setSelectedIndex(null);
         }}
       >
-        <DialogContent className="max-w-5xl">
+        <DialogContent className={actualSize ? "max-w-[min(96vw,1320px)]" : "max-w-5xl"}>
           <DialogHeader>
             <DialogTitle>
               {selectedIndex === null ? "Imagen del estudio" : `Imagen ${selectedIndex + 1}`}
@@ -239,11 +249,39 @@ export const StudyReportImagesGallery = ({
             <DialogDescription>Vista ampliada del preview del PACS.</DialogDescription>
           </DialogHeader>
           {selectedImage?.url && (
-            <img
-              src={selectedImage.url}
-              alt={selectedIndex === null ? "Imagen del estudio" : `Imagen ${selectedIndex + 1} ampliada`}
-              className="max-h-[76vh] w-full object-contain"
-            />
+            <>
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setActualSize((current) => !current)}
+                >
+                  {actualSize ? (
+                    <ZoomOut className="mr-2 h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <ZoomIn className="mr-2 h-4 w-4" aria-hidden="true" />
+                  )}
+                  {actualSize ? "Ajustar a la pantalla" : "Ver a tamaño real"}
+                </Button>
+              </div>
+              <div className="max-h-[72vh] overflow-auto">
+                <img
+                  src={selectedImage.url}
+                  alt={selectedIndex === null ? "Imagen del estudio" : `Imagen ${selectedIndex + 1} ampliada`}
+                  className={
+                    actualSize
+                      ? "mx-auto max-w-none cursor-zoom-out"
+                      : "max-h-[72vh] w-full cursor-zoom-in object-contain"
+                  }
+                  onLoad={(event) => {
+                    const { naturalWidth, naturalHeight } = event.currentTarget;
+                    if (naturalHeight > naturalWidth) setActualSize(true);
+                  }}
+                  onClick={() => setActualSize((current) => !current)}
+                />
+              </div>
+            </>
           )}
         </DialogContent>
       </Dialog>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { getStudyReportImages, getStudyReportImagePreview } from "@/api/StudyReport/study-report-images.actions";
 import { StudyReportImagesGallery } from "./StudyReportImagesGallery";
@@ -127,5 +127,57 @@ describe("StudyReportImagesGallery", () => {
     render(<StudyReportImagesGallery reportId="report-1" />);
     await waitFor(() => expect(screen.getAllByRole("img")).toHaveLength(1));
     expect(getStudyReportImagePreview).toHaveBeenCalledTimes(2);
+  });
+
+  it("una sola imagen se muestra entera, sin recortarla en cuadrado", async () => {
+    vi.mocked(getStudyReportImages).mockResolvedValue(["instance-1"]);
+    vi.mocked(getStudyReportImagePreview).mockResolvedValue(
+      new Blob(["jpg"], { type: "image/jpeg" }),
+    );
+
+    render(<StudyReportImagesGallery reportId="report-1" />);
+
+    const image = await screen.findByAltText("Imagen 1 del estudio");
+    expect(image.className).not.toContain("object-cover");
+    expect(screen.getByText("1 imagen")).toBeInTheDocument();
+  });
+
+  it("la vista ampliada pasa a tamaño real y vuelve a ajustarse", async () => {
+    vi.mocked(getStudyReportImages).mockResolvedValue(["instance-1", "instance-2"]);
+    vi.mocked(getStudyReportImagePreview).mockResolvedValue(
+      new Blob(["jpg"], { type: "image/jpeg" }),
+    );
+    const user = userEvent.setup();
+
+    render(<StudyReportImagesGallery reportId="report-1" />);
+    await user.click(await screen.findByRole("button", { name: "Ver imagen 1" }));
+
+    const enlarged = screen.getByAltText("Imagen 1 ampliada");
+    expect(enlarged.className).toContain("object-contain");
+
+    await user.click(screen.getByRole("button", { name: "Ver a tamaño real" }));
+    expect(enlarged.className).toContain("max-w-none");
+
+    await user.click(screen.getByRole("button", { name: "Ajustar a la pantalla" }));
+    expect(enlarged.className).toContain("object-contain");
+  });
+
+  it("una hoja vertical abre directamente a tamaño real", async () => {
+    vi.mocked(getStudyReportImages).mockResolvedValue(["instance-1"]);
+    vi.mocked(getStudyReportImagePreview).mockResolvedValue(
+      new Blob(["jpg"], { type: "image/jpeg" }),
+    );
+    const user = userEvent.setup();
+
+    render(<StudyReportImagesGallery reportId="report-1" />);
+    await user.click(await screen.findByRole("button", { name: "Ver imagen 1" }));
+
+    const enlarged = screen.getByAltText("Imagen 1 ampliada") as HTMLImageElement;
+    Object.defineProperty(enlarged, "naturalWidth", { value: 1200 });
+    Object.defineProperty(enlarged, "naturalHeight", { value: 1420 });
+    fireEvent.load(enlarged);
+
+    expect(enlarged.className).toContain("max-w-none");
+    expect(screen.getByRole("button", { name: "Ajustar a la pantalla" })).toBeInTheDocument();
   });
 });
