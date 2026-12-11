@@ -9,7 +9,14 @@ import { formatDoctorName } from "@/common/helpers/helpers";
 import { integralStaffMomentsInOrder } from "@/common/helpers/integral-checkup-moments";
 import type { IntegralCheckupSlot } from "@/types/Appointment/Appointment";
 import { IntegralCheckupDayPicker } from "../IntegralCheckupDayPicker";
+import type { StaffIntegralAppointmentRequest } from "@/api/Appointments/integral-checkup.action";
 import { PatientSelectWithGuestOption } from "../Select/PatientSelectWithGuestOption";
+import { GuestPatientFields } from "./GuestPatientFields";
+import {
+  EMPTY_GUEST_CONTACT,
+  isGuestContactComplete,
+  type GuestContact,
+} from "./guest-contact";
 
 /**
  * El alta del **control ginecológico integral** por secretaría.
@@ -26,8 +33,10 @@ import { PatientSelectWithGuestOption } from "../Select/PatientSelectWithGuestOp
  */
 
 export interface StaffIntegralCheckupFormProps {
-  onSubmit: (data: { patientId: number; date: string }) => Promise<void>;
+  onSubmit: (data: StaffIntegralAppointmentRequest) => Promise<void>;
   isLoading?: boolean;
+  /** Si se puede dar el control a una paciente sin cuenta, como el turno común. */
+  allowGuestCreation?: boolean;
   defaultPatient?: {
     userId: number;
     firstName: string;
@@ -40,10 +49,13 @@ export const StaffIntegralCheckupForm = ({
   onSubmit,
   isLoading = false,
   defaultPatient,
+  allowGuestCreation = false,
 }: StaffIntegralCheckupFormProps) => {
   const [patientId, setPatientId] = useState<number | undefined>(
     defaultPatient?.userId,
   );
+  const [guestDni, setGuestDni] = useState<string | null>(null);
+  const [guest, setGuest] = useState<GuestContact>(EMPTY_GUEST_CONTACT);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const { days, isLoading: loadingDays, isError } =
@@ -71,32 +83,59 @@ export const StaffIntegralCheckupForm = ({
       })
     : [];
 
-  const canSubmit = Boolean(patientId) && Boolean(selectedDay) && !isLoading;
+  const hasOwner = guestDni ? isGuestContactComplete(guest) : Boolean(patientId);
+  const canSubmit = hasOwner && Boolean(selectedDay) && !isLoading;
 
   const handleSubmit = async () => {
-    if (!patientId || !selectedDay) return;
-    // Solo paciente y día: las horas las pone el backend con la grilla del
-    // modo activo, igual que cuando reserva la paciente.
-    await onSubmit({ patientId, date: selectedDay.date });
+    if (!hasOwner || !selectedDay) return;
+    // Solo de quién es y el día: las horas las pone el backend con la grilla
+    // del modo activo, igual que cuando reserva la paciente.
+    if (guestDni) {
+      await onSubmit({
+        date: selectedDay.date,
+        documentNumber: guestDni,
+        firstName: guest.firstName.trim(),
+        lastName: guest.lastName.trim(),
+        phone: guest.phone.trim(),
+        email: guest.email.trim() || undefined,
+      });
+      return;
+    }
+    if (patientId) {
+      await onSubmit({ patientId, date: selectedDay.date });
+    }
   };
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
-        <Label>Paciente *</Label>
-        <PatientSelectWithGuestOption
-          value={patientId}
-          onValueChange={setPatientId}
-          onCreateGuestClick={() => {}}
-          placeholder="Buscar paciente por DNI..."
-          defaultPatient={defaultPatient}
-          disabled={!!defaultPatient}
-          // El control es para una paciente del padrón: no hay invitados. Si
-          // no está registrada, se la da de alta primero, como con cualquier
-          // otro turno.
-          allowGuestCreation={false}
+      {guestDni ? (
+        <GuestPatientFields
+          documentNumber={guestDni}
+          value={guest}
+          onChange={setGuest}
+          onCancel={() => {
+            setGuestDni(null);
+            setGuest(EMPTY_GUEST_CONTACT);
+          }}
         />
-      </div>
+      ) : (
+        <div className="space-y-2">
+          <Label>Paciente *</Label>
+          <PatientSelectWithGuestOption
+            value={patientId}
+            onValueChange={setPatientId}
+            onCreateGuestClick={(documentNumber) => {
+              setPatientId(undefined);
+              setGuest(EMPTY_GUEST_CONTACT);
+              setGuestDni(documentNumber);
+            }}
+            placeholder="Buscar paciente por DNI..."
+            defaultPatient={defaultPatient}
+            disabled={!!defaultPatient}
+            allowGuestCreation={allowGuestCreation}
+          />
+        </div>
+      )}
 
       <div className="space-y-2">
         <Label>Día *</Label>

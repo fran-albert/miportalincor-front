@@ -21,6 +21,7 @@ import {
   useIntegralCheckupConfig,
 } from "@/hooks/Appointments";
 import { StaffIntegralCheckupForm } from "../Forms/StaffIntegralCheckupForm";
+import type { StaffIntegralAppointmentRequest } from "@/api/Appointments/integral-checkup.action";
 import { CreateAppointmentFormData } from "@/validators/Appointment/appointment.schema";
 import { CalendarPlus, HeartPulse, Loader2, UserPlus } from "lucide-react";
 import { useToastContext } from "@/hooks/Toast/toast-context";
@@ -141,10 +142,9 @@ export const CreateAppointmentDialog = ({
     }
   }, [open]);
 
-  const handleIntegralSubmit = async (data: {
-    patientId: number;
-    date: string;
-  }) => {
+  const handleIntegralSubmit = async (
+    data: StaffIntegralAppointmentRequest,
+  ) => {
     try {
       await createIntegral.mutateAsync(data);
       showSuccess(
@@ -327,6 +327,7 @@ export const CreateAppointmentDialog = ({
                   onSubmit={handleIntegralSubmit}
                   isLoading={createIntegral.isPending}
                   defaultPatient={defaultPatient}
+                  allowGuestCreation={allowGuestCreation}
                 />
               ) : undefined
             }

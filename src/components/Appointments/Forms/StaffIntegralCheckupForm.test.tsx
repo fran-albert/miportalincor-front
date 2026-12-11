@@ -63,12 +63,23 @@ vi.mock("@/hooks/Doctor/useDoctors", () => ({
 vi.mock("../Select/PatientSelectWithGuestOption", () => ({
   PatientSelectWithGuestOption: ({
     onValueChange,
+    onCreateGuestClick,
+    allowGuestCreation,
   }: {
     onValueChange: (patientId: number) => void;
+    onCreateGuestClick: (documentNumber: string) => void;
+    allowGuestCreation?: boolean;
   }) => (
-    <button type="button" onClick={() => onValueChange(501)}>
-      Elegir paciente del padrón
-    </button>
+    <>
+      <button type="button" onClick={() => onValueChange(501)}>
+        Elegir paciente del padrón
+      </button>
+      {allowGuestCreation && (
+        <button type="button" onClick={() => onCreateGuestClick("40999888")}>
+          Crear invitado con DNI 40999888
+        </button>
+      )}
+    </>
   ),
 }));
 
@@ -189,5 +200,53 @@ describe("StaffIntegralCheckupForm", () => {
     expect(
       screen.getByRole("button", { name: /dar el control/i }),
     ).toBeDisabled();
+  });
+
+  describe("a una invitada", () => {
+    it("sin permiso no se ofrece crear invitada", () => {
+      renderForm();
+      expect(
+        screen.queryByText("Crear invitado con DNI 40999888"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("pide los datos de contacto y manda DNI y contacto, sin paciente", async () => {
+      const onSubmit = vi.fn().mockResolvedValue(undefined);
+      render(<StaffIntegralCheckupForm onSubmit={onSubmit} allowGuestCreation />);
+      const user = userEvent.setup();
+
+      await user.click(screen.getByText("Crear invitado con DNI 40999888"));
+      expect(screen.getByText("DNI: 40999888")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /10 de marzo/i }));
+
+      const dar = screen.getByRole("button", { name: /dar el control/i });
+      expect(dar).toBeDisabled();
+
+      await user.type(screen.getByLabelText("Nombre *"), "Lucía");
+      await user.type(screen.getByLabelText("Apellido *"), "Invitada");
+      expect(dar).toBeDisabled();
+      await user.type(screen.getByLabelText("Telefono *"), "3415550000");
+      expect(dar).toBeEnabled();
+
+      await user.click(dar);
+      expect(onSubmit).toHaveBeenCalledWith({
+        date: NUEVO.date,
+        documentNumber: "40999888",
+        firstName: "Lucía",
+        lastName: "Invitada",
+        phone: "3415550000",
+        email: undefined,
+      });
+    });
+
+    it("cancelar vuelve al buscador del padrón", async () => {
+      render(<StaffIntegralCheckupForm onSubmit={vi.fn()} allowGuestCreation />);
+      const user = userEvent.setup();
+
+      await user.click(screen.getByText("Crear invitado con DNI 40999888"));
+      await user.click(screen.getByRole("button", { name: /cancelar/i }));
+
+      expect(screen.getByText("Elegir paciente del padrón")).toBeInTheDocument();
+    });
   });
 });

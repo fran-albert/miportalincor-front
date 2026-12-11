@@ -91,10 +91,24 @@ export const getIntegralCheckupConfig =
  * hace el portal. Si el front las mandara, habría dos formas de crear el
  * control y cada una podría elegir distinto.
  */
-export const createStaffIntegralAppointment = async (dto: {
-  patientId: number;
-  date: string;
-}): Promise<IntegralCheckupBooking> => {
+/**
+ * De quién es el control: una paciente del padrón o una invitada. Si el DNI de
+ * la invitada ya es de una paciente, la API lo deja a nombre de ella.
+ */
+export type StaffIntegralAppointmentRequest =
+  | { date: string; patientId: number }
+  | {
+      date: string;
+      documentNumber: string;
+      firstName: string;
+      lastName: string;
+      phone: string;
+      email?: string;
+    };
+
+export const createStaffIntegralAppointment = async (
+  dto: StaffIntegralAppointmentRequest,
+): Promise<IntegralCheckupBooking> => {
   const { data } = await apiTurnos.post<IntegralCheckupBooking>(
     "appointments/integral",
     dto,

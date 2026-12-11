@@ -10,12 +10,10 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { DatePicker } from "@/components/ui/date-picker";
 import { DoctorSelect } from "../Select/DoctorSelect";
 import { PatientSelectWithGuestOption } from "../Select/PatientSelectWithGuestOption";
+import { GuestPatientFields } from "./GuestPatientFields";
 import { TimeSlotSelect } from "../Select/TimeSlotSelect";
 import { ConsultationTypesMultiSelect } from "../Select/ConsultationTypesMultiSelect";
 import {
@@ -23,7 +21,7 @@ import {
   CreateAppointmentFormData
 } from "@/validators/Appointment/appointment.schema";
 import { formatDateAR, formatDateForCalendar, formatTimeAR, getTodayDateAR } from "@/common/helpers/timezone";
-import { Loader2, UserPlus, X, Stethoscope } from "lucide-react";
+import { Loader2, UserPlus, Stethoscope } from "lucide-react";
 import { useDoctors } from "@/hooks/Doctor/useDoctors";
 import { formatDoctorName } from "@/common/helpers/helpers";
 import { DoctorBasicDto, PatientBasicDto } from "@/types/Appointment/Appointment";
@@ -419,69 +417,22 @@ export const CreateAppointmentForm = ({
           <>
         {/* Patient/Guest Selection */}
         {isGuestMode ? (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <FormLabel>Paciente (Invitado)</FormLabel>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleClearGuest}
-                className="text-purple-600 hover:text-purple-800 hover:bg-purple-100 h-7 px-2"
-              >
-                <X className="h-3 w-3 mr-1" />
-                Cancelar
-              </Button>
-            </div>
-            <div className="flex items-center gap-2 p-2 bg-purple-50 border border-purple-200 rounded-md">
-              <UserPlus className="h-4 w-4 text-purple-600" />
-              <span className="text-sm font-medium text-purple-900">DNI: {guestDni}</span>
-              <Badge className="bg-purple-100 text-purple-800 border-purple-300 text-xs">
-                INVITADO
-              </Badge>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label htmlFor="guestFirstName" className="text-sm">Nombre *</Label>
-                <Input
-                  id="guestFirstName"
-                  placeholder="Nombre"
-                  value={guestFirstName}
-                  onChange={(e) => setGuestFirstName(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="guestLastName" className="text-sm">Apellido *</Label>
-                <Input
-                  id="guestLastName"
-                  placeholder="Apellido"
-                  value={guestLastName}
-                  onChange={(e) => setGuestLastName(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label htmlFor="guestPhone" className="text-sm">Telefono *</Label>
-                <Input
-                  id="guestPhone"
-                  placeholder="Telefono"
-                  value={guestPhone}
-                  onChange={(e) => setGuestPhone(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="guestEmail" className="text-sm">Email (opcional)</Label>
-                <Input
-                  id="guestEmail"
-                  type="email"
-                  placeholder="Email"
-                  value={guestEmail}
-                  onChange={(e) => setGuestEmail(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
+          <GuestPatientFields
+            documentNumber={guestDni}
+            value={{
+              firstName: guestFirstName,
+              lastName: guestLastName,
+              phone: guestPhone,
+              email: guestEmail,
+            }}
+            onChange={(guest) => {
+              setGuestFirstName(guest.firstName);
+              setGuestLastName(guest.lastName);
+              setGuestPhone(guest.phone);
+              setGuestEmail(guest.email);
+            }}
+            onCancel={handleClearGuest}
+          />
         ) : (
           <FormField
             control={form.control}
