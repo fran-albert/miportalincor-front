@@ -174,7 +174,8 @@ export const StaffIntegralCheckupForm = ({
         </div>
       )}
 
-      <div className="flex justify-end pt-2">
+      {/* Fijo abajo: en pantallas bajas el botón queda a la vista mientras se baja. */}
+      <div className="sticky bottom-0 flex justify-end border-t bg-background pb-1 pt-3">
         <Button
           type="button"
           onClick={() => void handleSubmit()}
