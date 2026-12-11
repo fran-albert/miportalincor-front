@@ -6,6 +6,7 @@ import {
   getStaffIntegralAvailableDays,
   requestIntegralAppointment,
   setIntegralUltrasoundTypes,
+  type StaffIntegralAppointmentRequest,
 } from "@/api/Appointments/integral-checkup.action";
 import { useToast } from "@/hooks/use-toast";
 import { doctorAgendaKeys } from "@/hooks/Doctor/useDoctorDayAgenda";
@@ -111,7 +112,7 @@ export const useCreateStaffIntegralAppointment = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (dto: { patientId: number; date: string }) =>
+    mutationFn: (dto: StaffIntegralAppointmentRequest) =>
       createStaffIntegralAppointment(dto),
     onSuccess: () => {
       /**
