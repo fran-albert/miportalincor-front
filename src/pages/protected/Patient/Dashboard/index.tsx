@@ -43,6 +43,10 @@ export default function PatientDashboard({ patient }: { patient: Patient }) {
     navigate(`/pacientes/${patient.slug}/vacunacion`);
   };
 
+  const handleControlPresionClick = () => {
+    navigate(`/pacientes/${patient.slug}/control-presion`);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header del Paciente */}
@@ -64,6 +68,7 @@ export default function PatientDashboard({ patient }: { patient: Patient }) {
         onChequeosPeriodicosClick={handleChequeosPeriodicosClick}
         onCartonVerdeClick={handleCartonVerdeClick}
         onVacunacionClick={handleVacunacionClick}
+        onControlPresionClick={handleControlPresionClick}
         totalStudies={stats.totalStudies}
       />
     </div>

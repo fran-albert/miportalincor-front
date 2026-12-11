@@ -76,6 +76,7 @@ import MyVaccinationPage from "./pages/protected/My-Vaccination/page";
 import DoctorPrescriptionRequestsPage from "./pages/protected/Doctor-Prescription-Requests/page";
 import PatientGreenCardPage from "./pages/protected/Patient/Green-Card";
 import PatientVaccinationPage from "./pages/protected/Patient/Vaccination";
+import PatientBloodPressurePage from "./pages/protected/Patient/BloodPressure";
 import DoctorServicesPage from "./pages/protected/Admin/Doctor-Services";
 import HolidaysPage from "./pages/protected/Admin/Holidays";
 import AppointmentsReportsPage from "./pages/protected/Admin/Appointments-Reports";
@@ -482,6 +483,14 @@ function App() {
             element={
               <Private_Routes allowedRoles={["Medico"]}>
                 <PatientVaccinationPage />
+              </Private_Routes>
+            }
+          />
+          <Route
+            path="/pacientes/:slug/control-presion"
+            element={
+              <Private_Routes allowedRoles={["Medico", "Secretaria", "Administrador"]}>
+                <PatientBloodPressurePage />
               </Private_Routes>
             }
           />
