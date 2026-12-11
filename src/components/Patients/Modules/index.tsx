@@ -4,6 +4,7 @@ import {
   CalendarCheck,
   ClipboardPlus,
   FileImage,
+  HeartPulse,
   Pill,
   Stethoscope,
   Syringe,
@@ -19,6 +20,7 @@ interface PatientModulesProps {
   onChequeosPeriodicosClick?: () => void;
   onCartonVerdeClick?: () => void;
   onVacunacionClick?: () => void;
+  onControlPresionClick?: () => void;
   totalStudies?: number;
 }
 
@@ -30,9 +32,10 @@ export default function PatientModules({
   onChequeosPeriodicosClick,
   onCartonVerdeClick,
   onVacunacionClick,
+  onControlPresionClick,
   totalStudies,
 }: PatientModulesProps) {
-  const { isDoctor } = useUserRole();
+  const { isDoctor, isSecretary, isAdmin } = useUserRole();
   const { isServiceEnabled: hasGreenCardService } = useMyGreenCardServiceEnabled();
 
   const modules = [
@@ -67,6 +70,14 @@ export default function PatientModules({
       gradient: "bg-gradient-to-br from-sky-500 to-cyan-600",
       onClick: onVacunacionClick || (() => {}),
       visible: isDoctor,
+    },
+    {
+      title: "Control de Presión",
+      description: "Controles de presión arterial tomados en la clínica",
+      icon: HeartPulse,
+      gradient: "bg-gradient-to-br from-indigo-500 to-indigo-600",
+      onClick: onControlPresionClick || (() => {}),
+      visible: isDoctor || isSecretary || isAdmin,
     },
     {
       title: "Estudios e Imágenes",
