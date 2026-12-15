@@ -4,6 +4,8 @@
 export interface UpdateDoctorBookingSettingsDto {
   allowOnlineBooking?: boolean;
   canSelfManageSchedule?: boolean;
+  /** Vacío o null quita el aviso. */
+  bookingNotice?: string | null;
 }
 
 /**
@@ -14,6 +16,7 @@ export interface DoctorBookingSettingsResponseDto {
   doctorId: number;
   allowOnlineBooking: boolean;
   canSelfManageSchedule: boolean;
+  bookingNotice?: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -1,7 +1,10 @@
+import { useEffect, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, Globe, UserCog } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Loader2, Globe, UserCog, Info } from "lucide-react";
 import { useDoctorBookingSettings } from "@/hooks/DoctorBookingSettings/useDoctorBookingSettings";
 import { useDoctorBookingSettingsMutation } from "@/hooks/DoctorBookingSettings/useDoctorBookingSettingsMutation";
 import { useToast } from "@/hooks/use-toast";
@@ -14,6 +17,35 @@ export const BookingSettingsToggle = ({ doctorId }: BookingSettingsToggleProps) 
   const { toast } = useToast();
   const { settings, allowOnlineBooking, isLoading } = useDoctorBookingSettings({ doctorId });
   const { updateSettings, isUpdating } = useDoctorBookingSettingsMutation();
+  const savedNotice = settings?.bookingNotice ?? "";
+  const [notice, setNotice] = useState(savedNotice);
+
+  useEffect(() => {
+    setNotice(savedNotice);
+  }, [savedNotice]);
+
+  const noticeChanged = notice.trim() !== savedNotice.trim();
+
+  const handleSaveNotice = async () => {
+    const text = notice.trim();
+    try {
+      await updateSettings.mutateAsync({
+        doctorId,
+        dto: { bookingNotice: text || null },
+      });
+      toast({
+        title: text ? "Aviso guardado" : "Aviso quitado",
+        description: text
+          ? "Los pacientes lo ven al sacar turno con este profesional"
+          : "Los pacientes ya no ven ningún aviso al reservar",
+      });
+    } catch {
+      toast({
+        title: "Error",
+        description: "No se pudo guardar el aviso",
+      });
+    }
+  };
 
   const handleToggleOnlineBooking = async (checked: boolean) => {
     try {
@@ -110,6 +142,42 @@ export const BookingSettingsToggle = ({ doctorId }: BookingSettingsToggleProps) 
           onCheckedChange={handleToggleSelfManage}
           disabled={isUpdating}
         />
+      </div>
+
+      <Separator />
+
+      <div className="space-y-3">
+        <div className="flex items-center gap-3">
+          <Info className="h-5 w-5 text-muted-foreground" />
+          <div className="space-y-0.5">
+            <Label htmlFor="booking-notice" className="text-base font-medium">
+              Aviso al paciente al reservar
+            </Label>
+            <p className="text-sm text-muted-foreground">
+              El paciente lo ve al elegir este profesional y al confirmar el turno, en la web y en el portal
+            </p>
+          </div>
+        </div>
+        <Textarea
+          id="booking-notice"
+          value={notice}
+          onChange={(e) => setNotice(e.target.value)}
+          maxLength={300}
+          rows={2}
+          placeholder="Ej.: Atención solo particular (sin obra social)."
+          disabled={isUpdating}
+        />
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs text-muted-foreground">{notice.length}/300</span>
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleSaveNotice}
+            disabled={isUpdating || !noticeChanged}
+          >
+            Guardar aviso
+          </Button>
+        </div>
       </div>
     </div>
   );

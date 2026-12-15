@@ -11,6 +11,7 @@ export interface PublicAppointmentDoctor {
   firstName?: string;
   lastName?: string;
   providerName?: string;
+  bookingNotice?: string | null;
 }
 
 export interface PublicAppointmentSlot {

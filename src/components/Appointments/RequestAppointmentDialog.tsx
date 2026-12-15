@@ -25,6 +25,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { BookingNotice } from "@/components/Appointments/BookingNotice";
 import {
   useIntegralAvailableDays,
   usePublicAppointmentSpecialities,
@@ -488,6 +489,7 @@ export function RequestAppointmentDialog({
                       </SelectContent>
                     </Select>
                   )}
+                  <BookingNotice notice={selectedDoctor?.bookingNotice} />
                 </div>
 
                 {offersIntegralCheckup && (
@@ -736,6 +738,7 @@ export function RequestAppointmentDialog({
 
             {step === "confirm" && (
               <div className="space-y-4">
+                <BookingNotice notice={selectedDoctor?.bookingNotice} />
                 <div className="rounded-lg border bg-muted/30 p-4">
                   <dl className="grid gap-3 text-sm">
                     <div className="flex items-start justify-between gap-4">
