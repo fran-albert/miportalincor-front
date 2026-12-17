@@ -160,7 +160,7 @@ const StudiesTable = ({
                                 </div>
                               </TooltipTrigger>
                               <TooltipContent>
-                                Ver imágenes de ecografía
+                                Ver imágenes
                               </TooltipContent>
                             </Tooltip>
                           </TooltipProvider>

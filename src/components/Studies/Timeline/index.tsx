@@ -201,10 +201,14 @@ const StudyRow: React.FC<{
             </>
           )}
 
-          <PacsViewerButton
-            studyId={study.id}
-            studyInstanceUID={study.studyInstanceUID}
-          />
+          {/* Si las imágenes ya están en la historia, "Imágenes (N)" las
+              muestra: el visor del PACS repetiría las mismas. */}
+          {!study.ultrasoundImages?.some((image) => !!image.signedUrl) && (
+            <PacsViewerButton
+              studyId={study.id}
+              studyInstanceUID={study.studyInstanceUID}
+            />
+          )}
 
           <UploadedImagesButton images={study.ultrasoundImages} />
 

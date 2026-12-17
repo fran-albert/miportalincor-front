@@ -229,6 +229,40 @@ describe("StudiesTimeline", () => {
     ).toHaveLength(1);
   });
 
+  it("si la eco ya tiene sus imágenes en la historia, muestra un solo botón de imágenes", () => {
+    render(
+      <StudiesTimeline
+        studies={[
+          baseStudy({
+            studyInstanceUID: "2.25.1",
+            ultrasoundImages: [
+              { id: 1, locationS3: "a.jpg", signedUrl: "https://x/a.jpg" },
+            ],
+          }),
+        ]}
+      />
+    );
+
+    expect(
+      screen.getByRole("button", { name: /Imágenes \(1\)/ })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Ver imágenes$/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it("sin imágenes en la historia, las del PACS se ven con Ver imágenes", () => {
+    render(
+      <StudiesTimeline
+        studies={[baseStudy({ studyInstanceUID: "2.25.1" })]}
+      />
+    );
+
+    expect(
+      screen.getByRole("button", { name: /Ver imágenes/ })
+    ).toBeInTheDocument();
+  });
+
   it("muestra el estado vacío cuando no hay estudios", () => {
     render(<StudiesTimeline studies={[]} />);
     expect(screen.getByText("No hay estudios disponibles")).toBeInTheDocument();
