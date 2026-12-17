@@ -503,7 +503,7 @@ export const percentileWords = (result: GrowthIndicatorResult | undefined): stri
   if (!result) return null;
   if (result.percentile < 3) return "por debajo de lo esperado";
   if (result.percentile > 97) return "por encima de lo esperado";
-  return "en la media";
+  return "dentro de lo esperado";
 };
 
 /** Igual que la API (`age-label.ts`): «10 d», «2 m 17 d», «3 a 2 m». */

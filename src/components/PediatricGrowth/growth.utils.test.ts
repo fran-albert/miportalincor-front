@@ -190,7 +190,7 @@ describe("línea de la evolución", () => {
 
   it("dice el percentil en palabras", () => {
     expect(percentileWords({ z: -2, percentile: 2.3, source: "WHO" })).toBe("por debajo de lo esperado");
-    expect(percentileWords({ z: 0, percentile: 50, source: "WHO" })).toBe("en la media");
+    expect(percentileWords({ z: 0, percentile: 50, source: "WHO" })).toBe("dentro de lo esperado");
     expect(percentileWords({ z: 2, percentile: 97.7, source: "WHO" })).toBe("por encima de lo esperado");
   });
 });
