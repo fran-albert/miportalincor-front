@@ -420,11 +420,11 @@ export const formatAgeTick = (days: number): string => {
 };
 
 export const INDICATORS: { value: GrowthIndicator; tab: string; title: string; unit: string }[] = [
-  { value: "WFA", tab: "Peso / edad", title: "Peso para la edad", unit: "kg" },
-  { value: "LHFA", tab: "Talla / edad", title: "Talla para la edad", unit: "cm" },
-  { value: "HCFA", tab: "PC / edad", title: "Perímetro cefálico para la edad", unit: "cm" },
-  { value: "BMIFA", tab: "IMC / edad", title: "IMC para la edad", unit: "kg/m²" },
-  { value: "WFLH", tab: "Peso / talla", title: "Peso para la talla", unit: "kg" },
+  { value: "WFA", tab: "Peso", title: "Peso para la edad", unit: "kg" },
+  { value: "LHFA", tab: "Talla", title: "Talla para la edad", unit: "cm" },
+  { value: "HCFA", tab: "Cabeza", title: "Perímetro cefálico para la edad", unit: "cm" },
+  { value: "BMIFA", tab: "IMC", title: "IMC para la edad", unit: "kg/m²" },
+  { value: "WFLH", tab: "Peso para la talla", title: "Peso para la talla", unit: "kg" },
 ];
 
 export interface PatientPoint {
@@ -494,4 +494,79 @@ export const apiErrorMessage = (error: unknown, fallback: string): string => {
   const message = (error as ApiErrorShape | null)?.response?.data?.message;
   if (Array.isArray(message)) return message.join(" ");
   return message || fallback;
+};
+
+// ---------- palabras simples y evolución ----------
+
+/** Lo que entiende cualquiera: fuera de P3–P97 se avisa, lo demás está bien. */
+export const percentileWords = (result: GrowthIndicatorResult | undefined): string | null => {
+  if (!result) return null;
+  if (result.percentile < 3) return "por debajo de lo esperado";
+  if (result.percentile > 97) return "por encima de lo esperado";
+  return "en la media";
+};
+
+/** Igual que la API (`age-label.ts`): «10 d», «2 m 17 d», «3 a 2 m». */
+export const formatApiAge = (birthIso: string, dateIso: string): string => {
+  const age = calendarAge(birthIso, dateIso);
+  const totalMonths = age.years * 12 + age.months;
+  if (totalMonths < 1) return `${age.days} d`;
+  if (totalMonths < 24) return age.days > 0 ? `${totalMonths} m ${age.days} d` : `${totalMonths} m`;
+  return age.months > 0 ? `${age.years} a ${age.months} m` : `${age.years} a`;
+};
+
+export const formatApiAgeFromDays = (ageDays: number): string => {
+  const totalMonths = Math.floor(ageDays / DAYS_PER_MONTH);
+  const days = Math.round(ageDays - totalMonths * DAYS_PER_MONTH);
+  const years = Math.floor(totalMonths / 12);
+  const months = totalMonths % 12;
+  if (totalMonths < 1) return `${days} d`;
+  if (totalMonths < 24) return days > 0 ? `${totalMonths} m ${days} d` : `${totalMonths} m`;
+  return months > 0 ? `${years} a ${months} m` : `${years} a`;
+};
+
+const apiNumber = (value: number, maxDecimals: number): string =>
+  value
+    .toFixed(maxDecimals)
+    .replace(/\.?0+$/, "")
+    .replace(".", ",");
+
+const apiPercentile = (result: GrowthIndicatorResult | undefined): string => {
+  if (!result) return "";
+  if (result.percentile < 1) return " (P<1)";
+  if (result.percentile > 99) return " (P>99)";
+  return ` (P${Math.round(result.percentile)})`;
+};
+
+export interface EvolutionLineInput {
+  birthIso: string;
+  date: string;
+  correctedAgeDays: number | null;
+  weightKg: number | null;
+  heightCm: number | null;
+  headCircumferenceCm: number | null;
+  indicators: Partial<Record<GrowthIndicator, GrowthIndicatorResult>>;
+}
+
+/**
+ * La misma línea que escribe la API en la evolución «Control de crecimiento»
+ * (`domain/evolution-line.ts`): si cambia allá, cambia acá.
+ */
+export const buildEvolutionLine = (input: EvolutionLineInput): string => {
+  const age = formatApiAge(input.birthIso, input.date);
+  const ageText =
+    input.correctedAgeDays !== null
+      ? `${age}, corregida ${formatApiAgeFromDays(input.correctedAgeDays)}`
+      : age;
+  const parts: string[] = [];
+  if (input.weightKg !== null) {
+    parts.push(`Peso ${apiNumber(input.weightKg, 3)} kg${apiPercentile(input.indicators.WFA)}`);
+  }
+  if (input.heightCm !== null) {
+    parts.push(`Talla ${apiNumber(input.heightCm, 1)} cm${apiPercentile(input.indicators.LHFA)}`);
+  }
+  if (input.headCircumferenceCm !== null) {
+    parts.push(`PC ${apiNumber(input.headCircumferenceCm, 1)} cm${apiPercentile(input.indicators.HCFA)}`);
+  }
+  return `Control (${ageText}): ${parts.join(" · ")}`;
 };

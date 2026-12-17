@@ -70,6 +70,9 @@ const PatientPediatricGrowthPage = () => {
             fallbackBirthDate={patient.birthDate}
             fallbackGender={patient.gender}
             sessionUserId={session?.id}
+            sessionName={
+              session?.firstName ? `${session.firstName} ${session.lastName ?? ""}`.trim() : null
+            }
             isDoctor={isDoctor}
             isAdmin={isAdmin}
           />

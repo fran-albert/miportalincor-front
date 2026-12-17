@@ -1,6 +1,20 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Download, Loader2, Plus } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  Download,
+  Gauge,
+  Loader2,
+  Ruler,
+  Scale,
+  ScanFace,
+  Weight,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 
 import {
   AlertDialog,
@@ -14,7 +28,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { PillTabsList, PillTabsTrigger } from "@/components/ui/pill-tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -22,7 +41,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getGrowthReference } from "@/api/Pediatric-Growth/pediatric-growth.action";
 import {
   useGrowthReference,
   usePatientGrowth,
@@ -35,11 +55,15 @@ import type {
   GrowthMeasurement,
   GrowthReference,
   GrowthReferenceQuery,
+  GrowthSex,
+  HeightMode,
   UpdateGrowthProfileDto,
 } from "@/types/Pediatric-Growth/PediatricGrowth";
 import { BirthDataDialog } from "./BirthDataDialog";
 import { visibleLines, type XDomain } from "./chart.utils";
 import { GrowthChart } from "./GrowthChart";
+import type { GrowthPdfChart } from "./GrowthPdf";
+import { GrowthEmptyState, GrowthSummary } from "./GrowthSummary";
 import {
   AGE_RANGES,
   INDICATORS,
@@ -48,11 +72,11 @@ import {
   correctedBirthDate,
   daysBetween,
   defaultAgeRange,
+  defaultHeightMode,
   formatCm,
   formatCorrectedAge,
   formatDate,
   formatKg,
-  formatNumber,
   formatPediatricAge,
   genderToSex,
   isPreterm,
@@ -79,6 +103,7 @@ interface Props {
   fallbackBirthDate: unknown;
   fallbackGender: string | null | undefined;
   sessionUserId: string | undefined;
+  sessionName: string | null;
   isDoctor: boolean;
   isAdmin: boolean;
 }
@@ -93,6 +118,17 @@ const MODES: { value: ValueMode; label: string }[] = [
   { value: "z", label: "Puntaje Z" },
 ];
 
+const TAB_ICONS: Record<GrowthIndicator, LucideIcon> = {
+  WFA: Weight,
+  LHFA: Ruler,
+  HCFA: ScanFace,
+  BMIFA: Gauge,
+  WFLH: Scale,
+};
+
+const TAB_TRIGGER =
+  "-mb-px h-11 gap-2 rounded-none border-b-2 border-transparent bg-transparent px-3 text-sm font-medium text-slate-500 shadow-none hover:text-slate-900 data-[state=active]:border-greenPrimary data-[state=active]:bg-transparent data-[state=active]:text-slate-900 data-[state=active]:shadow-none";
+
 export const PediatricGrowthView = ({
   patientUserId,
   patientName,
@@ -100,10 +136,12 @@ export const PediatricGrowthView = ({
   fallbackBirthDate,
   fallbackGender,
   sessionUserId,
+  sessionName,
   isDoctor,
   isAdmin,
 }: Props) => {
   const { showSuccess, showError } = useToastContext();
+  const queryClient = useQueryClient();
   const [reference, setReference] = useReferencePreference(sessionUserId);
   const [mode, setMode] = useState<ValueMode>("percentile");
   const [indicator, setIndicator] = useState<GrowthIndicator>("WFA");
@@ -113,6 +151,7 @@ export const PediatricGrowthView = ({
   const [birthDialogOpen, setBirthDialogOpen] = useState(false);
   const [toDelete, setToDelete] = useState<GrowthMeasurement | null>(null);
   const [isBuildingPdf, setIsBuildingPdf] = useState(false);
+  const [evolutionNotice, setEvolutionNotice] = useState<string | null>(null);
 
   const { data, isLoading, isError } = usePatientGrowth(patientUserId, reference);
   const { createMeasurement, updateMeasurement, deleteMeasurement, updateProfile } =
@@ -121,11 +160,13 @@ export const PediatricGrowthView = ({
   const today = toIsoDate(new Date());
   const birthIso =
     normalizeIsoDate(data?.patient.birthDate) ?? normalizeIsoDate(fallbackBirthDate) ?? today;
-  const sex = data ? data.patient.sex : genderToSex(fallbackGender);
+  const sex: GrowthSex | null = data ? data.patient.sex : genderToSex(fallbackGender);
   const profile = data?.profile ?? null;
   const gestationalWeeks = profile?.gestationalAgeWeeks ?? null;
   const measurements = useMemo(() => data?.measurements ?? [], [data]);
+  const latest = measurements[0] ?? null;
   const targetHeight = data?.targetHeight ?? null;
+  const firstName = patientName.split(" ")[0];
 
   const ageDays = daysBetween(birthIso, today);
   const chartAgeDays =
@@ -133,15 +174,26 @@ export const PediatricGrowthView = ({
       ? Math.max(0, daysBetween(correctedBirthDate(birthIso, gestationalWeeks), today))
       : ageDays;
   const range = chosenRange ?? defaultAgeRange(chartAgeDays);
+  const lengthMode: HeightMode =
+    measurements.find((measurement) => measurement.heightCm !== null)?.heightMode ??
+    defaultHeightMode(birthIso, today);
 
-  const domain: XDomain =
-    indicator === "WFLH"
+  const domainFor = (target: GrowthIndicator, ageRange: AgeRange): XDomain =>
+    target === "WFLH"
       ? { unit: "cm", ...lengthRangeCm(chartAgeDays) }
-      : { unit: "days", ...ageRangeDays(range) };
+      : { unit: "days", ...ageRangeDays(ageRange) };
 
-  const referenceQuery: GrowthReferenceQuery | null = sex
-    ? { reference, indicator, sex, from: domain.from, to: domain.to }
-    : null;
+  const queryFor = (target: GrowthIndicator, targetDomain: XDomain, chartSex: GrowthSex): GrowthReferenceQuery => ({
+    reference,
+    indicator: target,
+    sex: chartSex,
+    from: targetDomain.from,
+    to: targetDomain.to,
+    heightMode: target === "WFLH" ? lengthMode : undefined,
+  });
+
+  const domain = domainFor(indicator, range);
+  const referenceQuery = sex ? queryFor(indicator, domain, sex) : null;
   const { data: curves, isFetching: isFetchingCurves } = useGrowthReference(referenceQuery);
   const lines = useMemo(
     () => (curves ? visibleLines(curves.lines, domain) : []),
@@ -159,16 +211,14 @@ export const PediatricGrowthView = ({
     : "";
 
   const isSaving = createMeasurement.isPending || updateMeasurement.isPending;
+  const isAuthor = (measurement: GrowthMeasurement) =>
+    String(measurement.authorUserId) === String(sessionUserId);
+  const canEdit = (measurement: GrowthMeasurement) => isAdmin || isAuthor(measurement);
   const canDelete = (measurement: GrowthMeasurement) =>
-    isAdmin || (isDoctor && String(measurement.authorUserId) === String(sessionUserId));
+    isAdmin || (isDoctor && isAuthor(measurement));
 
   const openNew = () => {
     setEditing(null);
-    setDialogOpen(true);
-  };
-
-  const openEdit = (measurement: GrowthMeasurement) => {
-    setEditing(measurement);
     setDialogOpen(true);
   };
 
@@ -188,8 +238,9 @@ export const PediatricGrowthView = ({
         });
         showSuccess(
           "Control guardado",
-          created.evolutionAdded ? "También quedó en la evolución." : undefined
+          created.evolutionAdded ? "Se agregó a la evolución." : undefined
         );
+        setEvolutionNotice(created.evolutionAdded ? value.date : null);
       }
       setDialogOpen(false);
       setEditing(null);
@@ -223,51 +274,87 @@ export const PediatricGrowthView = ({
   };
 
   const parentsText =
-    profile?.fatherHeightCm || profile?.motherHeightCm
-      ? [
-          profile?.fatherHeightCm ? `Padre ${formatCm(profile.fatherHeightCm)}` : null,
-          profile?.motherHeightCm ? `Madre ${formatCm(profile.motherHeightCm)}` : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : null;
-  const birthText = [
-    gestationalWeeks ? `${gestationalWeeks} semanas` : null,
-    profile?.birthWeightKg ? `${formatKg(profile.birthWeightKg)} al nacer` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    profile?.fatherHeightCm && profile?.motherHeightCm
+      ? `padres ${formatCm(profile.fatherHeightCm)} y ${formatCm(profile.motherHeightCm)}`
+      : profile?.fatherHeightCm
+        ? `padre ${formatCm(profile.fatherHeightCm)}`
+        : profile?.motherHeightCm
+          ? `madre ${formatCm(profile.motherHeightCm)}`
+          : null;
+  const birthText =
+    [
+      gestationalWeeks ? `${gestationalWeeks} semanas` : null,
+      profile?.birthWeightKg ? `${formatKg(profile.birthWeightKg)} al nacer` : null,
+      parentsText,
+    ]
+      .filter(Boolean)
+      .join(" · ") || null;
+  const hasBirthData = Boolean(
+    profile &&
+      (profile.gestationalAgeWeeks || profile.birthWeightKg || profile.fatherHeightCm || profile.motherHeightCm)
+  );
   const ageText = formatPediatricAge(birthIso, today);
   const correctedText = formatCorrectedAge(birthIso, today, gestationalWeeks);
-  const targetText = targetHeight
-    ? `${formatCm(targetHeight.cm)} (${formatNumber(targetHeight.minCm, 1)} a ${formatCm(targetHeight.maxCm)})`
-    : null;
+  const patientLine = {
+    name: patientName,
+    sexText: sexLabel(sex),
+    ageText,
+    correctedText,
+    birthIso,
+  };
 
-  const downloadPdf = async () => {
+  const pdfChart = (target: GrowthIndicator, targetDomain: XDomain, chartLines: GrowthPdfChart["lines"], source: GrowthReference): GrowthPdfChart => {
+    const info = INDICATORS.find((item) => item.value === target) ?? INDICATORS[0];
+    return {
+      title: info.title,
+      unit: info.unit,
+      domain: targetDomain,
+      lines: chartLines,
+      points: patientPoints(measurements, target, birthIso),
+      sourceNote: `Percentiles ${chartLines.map((line) => line.percentile).join(", ")} · referencia ${referenceLabel(source)}`,
+      showTarget: target === "LHFA" && targetDomain.unit === "days" && targetDomain.to >= 18 * 365,
+    };
+  };
+
+  const downloadPdf = async (allCharts: boolean) => {
     setIsBuildingPdf(true);
     try {
+      const charts: GrowthPdfChart[] = [];
+      if (sex && curves) {
+        charts.push(pdfChart(indicator, domain, lines, curves.source));
+      }
+      if (sex && allCharts) {
+        for (const item of INDICATORS) {
+          if (item.value === indicator) continue;
+          const targetDomain = domainFor(item.value, defaultAgeRange(chartAgeDays));
+          const query = queryFor(item.value, targetDomain, sex);
+          const result = await queryClient.fetchQuery({
+            queryKey: ["pediatric-growth", "reference", query],
+            queryFn: () => getGrowthReference(query),
+            staleTime: Infinity,
+          });
+          const itemLines = visibleLines(result.lines, targetDomain);
+          if (itemLines.some((line) => line.points.length > 1)) {
+            charts.push(pdfChart(item.value, targetDomain, itemLines, result.source));
+          }
+        }
+      }
       const { buildGrowthPdf } = await import("./buildGrowthPdf");
       const blob = await buildGrowthPdf({
         patientName,
+        sex,
         sexText: sexLabel(sex),
         birthIso,
+        ageDays,
         ageText: correctedText ? `${ageText}, corregida ${correctedText}` : ageText,
         referenceText: referenceLabel(reference),
         mode,
+        issuedAt: today,
+        issuedBy: sessionName,
         measurements,
         targetHeight,
-        parentsText,
-        chart:
-          sex && curves
-            ? {
-                title: indicatorInfo.title,
-                unit: indicatorInfo.unit,
-                domain,
-                lines,
-                points,
-                sourceNote: `${percentilesText} · referencia ${referenceLabel(curves.source)}`,
-              }
-            : null,
+        birthText,
+        charts,
       });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -292,43 +379,19 @@ export const PediatricGrowthView = ({
     );
   }
 
-  return (
-    <div className="space-y-5">
+  if (isLoading) {
+    return (
       <Card className="border-slate-200 bg-white">
-        <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-start md:justify-between">
-          <div className="space-y-1.5">
-            <p className="text-lg font-semibold text-slate-900">{patientName}</p>
-            <p className="text-sm text-slate-700">
-              {sexLabel(sex)} · <span className="font-medium">{ageText}</span>
-              {correctedText && <span className="text-slate-500"> (corregida {correctedText})</span>}
-              <span className="text-slate-500"> · nació el {formatDate(birthIso)}</span>
-            </p>
-            {(parentsText || birthText || targetText) && (
-              <p className="text-sm text-slate-600">
-                {[birthText, parentsText].filter(Boolean).join(" · ")}
-                {targetText && (
-                  <>
-                    {(birthText || parentsText) && " · "}
-                    <span className="text-slate-900">Talla diana {targetText}</span>
-                  </>
-                )}
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => setBirthDialogOpen(true)}
-              className="text-sm font-medium text-greenPrimary underline-offset-4 hover:underline"
-            >
-              {profile ? "Editar datos de nacimiento" : "Cargar datos de nacimiento y altura de los padres"}
-            </button>
-          </div>
-          <Button onClick={openNew} size="lg" className="w-full md:w-auto">
-            <Plus className="mr-2 h-4 w-4" />
-            Nuevo control
-          </Button>
+        <CardContent className="py-16 text-center text-slate-500">
+          <Loader2 className="mx-auto mb-3 h-6 w-6 animate-spin" />
+          Cargando controles...
         </CardContent>
       </Card>
+    );
+  }
 
+  return (
+    <div className="space-y-6">
       {!sex && (
         <div
           role="alert"
@@ -345,60 +408,82 @@ export const PediatricGrowthView = ({
         </div>
       )}
 
-      {sex && (
-        <div className="flex flex-wrap items-center gap-3">
-          <SegmentedControl
-            label="Referencia de las curvas"
-            value={reference}
-            options={REFERENCES}
-            onChange={setReference}
-          />
-          <SegmentedControl label="Mostrar" value={mode} options={MODES} onChange={setMode} />
+      {latest ? (
+        <GrowthSummary
+          patient={patientLine}
+          sex={sex}
+          ageDays={chartAgeDays}
+          latest={latest}
+          mode={mode}
+          today={today}
+          targetHeight={targetHeight}
+          birthText={birthText}
+          onNewControl={openNew}
+          onEditBirth={() => setBirthDialogOpen(true)}
+        />
+      ) : (
+        <GrowthEmptyState
+          patient={patientLine}
+          firstName={firstName}
+          sex={sex}
+          ageDays={chartAgeDays}
+          hasBirthData={hasBirthData}
+          birthText={birthText}
+          onNewControl={openNew}
+          onEditBirth={() => setBirthDialogOpen(true)}
+        />
+      )}
+
+      {evolutionNotice && (
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-greenPrimary" />
+          <p className="flex-1">
+            Se agregó a la evolución el control del {formatDate(evolutionNotice)}.{" "}
+            {isDoctor && (
+              <Link
+                to={`/pacientes/${patientSlug}/historia-clinica/evoluciones`}
+                className="font-medium text-greenPrimary underline-offset-4 hover:underline"
+              >
+                Ver evoluciones
+              </Link>
+            )}
+          </p>
+          <button
+            type="button"
+            aria-label="Cerrar aviso"
+            onClick={() => setEvolutionNotice(null)}
+            className="rounded p-1 text-slate-400 hover:text-slate-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
-      <Card className="border-slate-200 bg-white">
-        <CardContent className="p-0">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-            <h2 className="text-base font-semibold text-slate-900">Controles</h2>
-            <span className="text-sm text-slate-500">
-              {measurements.length === 1 ? "1 control" : `${measurements.length} controles`}
-            </span>
+      {latest && sex && (
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-slate-500">Referencia</p>
+            <SegmentedControl label="Referencia" value={reference} options={REFERENCES} onChange={setReference} />
           </div>
-          {isLoading ? (
-            <div className="py-10 text-center text-slate-500">
-              <Loader2 className="mx-auto mb-3 h-6 w-6 animate-spin" />
-              Cargando controles...
-            </div>
-          ) : measurements.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm text-slate-600">
-              Todavía no hay controles. Cargá el primero con «Nuevo control».
-            </p>
-          ) : (
-            <div className="px-2 pb-2">
-              <MeasurementsTable
-                measurements={measurements}
-                birthIso={birthIso}
-                mode={mode}
-                showIndicators={Boolean(sex)}
-                canDelete={canDelete}
-                onEdit={openEdit}
-                onDelete={setToDelete}
-              />
-            </div>
-          )}
-        </CardContent>
-      </Card>
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-slate-500">Mostrar</p>
+            <SegmentedControl label="Mostrar" value={mode} options={MODES} onChange={setMode} />
+          </div>
+        </div>
+      )}
 
-      {sex && (
+      {latest && sex && (
         <Card className="border-slate-200 bg-white">
-          <CardContent className="space-y-4 p-5">
+          <CardContent className="space-y-5 p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-base font-semibold text-slate-900">Curvas</h2>
+              <h2 className="text-lg font-semibold text-slate-900">Curvas de crecimiento</h2>
               <div className="flex flex-wrap items-center gap-2">
                 {indicator !== "WFLH" && (
                   <Select value={range} onValueChange={(value) => setChosenRange(value as AgeRange)}>
-                    <SelectTrigger className="h-9 w-[150px]" aria-label="Rango de edad">
+                    <SelectTrigger className="h-9 w-[140px]" aria-label="Rango de edad">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -410,19 +495,27 @@ export const PediatricGrowthView = ({
                     </SelectContent>
                   </Select>
                 )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={downloadPdf}
-                  disabled={isBuildingPdf || measurements.length === 0}
-                >
-                  {isBuildingPdf ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Download className="mr-2 h-4 w-4" />
-                  )}
-                  PDF
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" className="h-9" disabled={isBuildingPdf}>
+                      {isBuildingPdf ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Download className="mr-2 h-4 w-4" />
+                      )}
+                      PDF
+                      <ChevronDown className="ml-1 h-4 w-4 text-slate-400" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => downloadPdf(false)}>
+                      Con esta curva
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => downloadPdf(true)}>
+                      Con todas las curvas
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </div>
 
@@ -433,56 +526,56 @@ export const PediatricGrowthView = ({
                 setChosenRange(null);
               }}
             >
-              <PillTabsList>
-                {INDICATORS.map((item) => (
-                  <PillTabsTrigger key={item.value} value={item.value}>
-                    {item.tab}
-                  </PillTabsTrigger>
-                ))}
-              </PillTabsList>
+              <TabsList className="flex h-auto w-full justify-start overflow-x-auto rounded-none border-b border-slate-200 bg-transparent p-0">
+                {INDICATORS.map((item) => {
+                  const Icon = TAB_ICONS[item.value];
+                  return (
+                    <TabsTrigger key={item.value} value={item.value} className={TAB_TRIGGER}>
+                      <Icon className="h-4 w-4" />
+                      {item.tab}
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
             </Tabs>
 
-            {indicator === "LHFA" && targetText && (
-              <p className="text-sm text-slate-600">
-                <span className="mr-2 inline-block h-2.5 w-2.5 rounded-sm bg-greenPrimary/40 align-middle" />
-                Talla diana {targetText}
-                {domain.to < 18 * 365 && (
-                  <>
-                    {" · "}
-                    <button
-                      type="button"
-                      className="font-medium text-greenPrimary underline-offset-4 hover:underline"
-                      onClick={() => setChosenRange("0-19")}
-                    >
-                      Ver hasta los 19 años
-                    </button>
-                  </>
-                )}
-              </p>
-            )}
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-sm font-medium text-slate-700">{indicatorInfo.title}</p>
+              {indicator === "LHFA" && targetHeight && domain.to < 18 * 365 && (
+                <button
+                  type="button"
+                  className="text-sm font-medium text-greenPrimary underline-offset-4 hover:underline"
+                  onClick={() => setChosenRange("0-19")}
+                >
+                  Ver la talla diana (0 a 19 años)
+                </button>
+              )}
+            </div>
 
             {lines.length === 0 && !isFetchingCurves ? (
               <p className="py-16 text-center text-sm text-slate-500">
                 No hay referencia {referenceLabel(reference)} para este rango.
               </p>
             ) : (
-              <div className={isFetchingCurves && lines.length === 0 ? "opacity-50" : undefined}>
-                <GrowthChart
-                  title={indicatorInfo.title}
-                  unit={indicatorInfo.unit}
-                  domain={domain}
-                  lines={lines}
-                  points={points}
-                  mode={mode}
-                  targetHeight={indicator === "LHFA" ? targetHeight : null}
-                />
-              </div>
+              <GrowthChart
+                title={indicatorInfo.title}
+                unit={indicatorInfo.unit}
+                domain={domain}
+                lines={lines}
+                points={points}
+                mode={mode}
+                targetHeight={indicator === "LHFA" ? targetHeight : null}
+              />
             )}
 
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-4 bg-greenPrimary" />
-                {patientName.split(" ")[0]}
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-greenPrimary" />
+                Controles de {firstName}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-orange-600" />
+                Fuera de P3–P97
               </span>
               {percentilesText && (
                 <span>
@@ -496,6 +589,33 @@ export const PediatricGrowthView = ({
               )}
               {isFetchingCurves && <Loader2 className="h-3 w-3 animate-spin" aria-label="Cargando curvas" />}
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {latest && (
+        <Card className="overflow-hidden border-slate-200 bg-white">
+          <CardContent className="p-0">
+            <div className="px-6 py-5">
+              <h2 className="text-lg font-semibold text-slate-900">Controles</h2>
+              <p className="text-sm text-slate-500">
+                Del más reciente al más antiguo
+                {sex ? `, con ${mode === "z" ? "el puntaje Z" : "el percentil"} ${referenceLabel(reference)}` : ""}.
+              </p>
+            </div>
+            <MeasurementsTable
+              measurements={measurements}
+              birthIso={birthIso}
+              mode={mode}
+              showIndicators={Boolean(sex)}
+              canEdit={canEdit}
+              canDelete={canDelete}
+              onEdit={(measurement) => {
+                setEditing(measurement);
+                setDialogOpen(true);
+              }}
+              onDelete={setToDelete}
+            />
           </CardContent>
         </Card>
       )}
@@ -535,7 +655,7 @@ export const PediatricGrowthView = ({
                   toDelete.weightKg !== null ? formatKg(toDelete.weightKg) : null,
                   toDelete.heightCm !== null ? formatCm(toDelete.heightCm) : null,
                   toDelete.headCircumferenceCm !== null
-                    ? `PC ${formatCm(toDelete.headCircumferenceCm)}`
+                    ? `cabeza ${formatCm(toDelete.headCircumferenceCm)}`
                     : null,
                 ]
                   .filter(Boolean)

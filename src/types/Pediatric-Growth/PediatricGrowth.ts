@@ -133,4 +133,6 @@ export interface GrowthReferenceQuery {
   sex: GrowthSex;
   from: number;
   to: number;
+  /** Solo peso/talla: acostado (OMS hasta 2 años) o parado. */
+  heightMode?: HeightMode;
 }

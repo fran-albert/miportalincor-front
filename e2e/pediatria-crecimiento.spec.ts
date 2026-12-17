@@ -319,7 +319,7 @@ const shot = async (page: Page, name: string, projectName: string, fullPage = tr
 
 const curvesCard = (page: Page) =>
   page.locator("div.rounded-xl, div.rounded-lg").filter({
-    has: page.getByRole("heading", { name: "Curvas", exact: true }),
+    has: page.getByRole("heading", { name: "Curvas de crecimiento", exact: true }),
   }).last();
 
 test.describe("Pediatría: crecimiento y percentiles", () => {
@@ -343,7 +343,7 @@ test.describe("Pediatría: crecimiento y percentiles", () => {
     await expect(rows.first()).toContainText("12 m 3 d");
     await expect(rows.last()).toContainText("10 días");
     await expect(rows.nth(3)).toContainText("2 m 17 d");
-    await expect(rows.first()).toContainText(/8,6 kg\s*\(P\d+\)/);
+    await expect(rows.first()).toContainText(/8,6\s*P\d+/);
 
     await expect(page.getByRole("img", { name: /Peso para la edad/ })).toBeVisible();
     await expect(page.getByText("Percentiles 3, 15, 50, 85, 97 · OMS")).toBeVisible();
@@ -362,8 +362,8 @@ test.describe("Pediatría: crecimiento y percentiles", () => {
     }
 
     // Curva de talla con talla diana
-    await page.getByRole("tab", { name: "Talla / edad" }).click();
-    await page.getByRole("button", { name: "Ver hasta los 19 años" }).click();
+    await page.getByRole("tab", { name: "Talla", exact: true }).click();
+    await page.getByRole("button", { name: "Ver la talla diana (0 a 19 años)" }).click();
     await expect(page.getByText("Talla diana 178 cm").last()).toBeVisible();
     await page.mouse.move(0, 0);
     await page.waitForTimeout(300);
@@ -382,6 +382,9 @@ test.describe("Pediatría: crecimiento y percentiles", () => {
     await expect(dialog.getByTestId("growth-bmi")).toContainText("18,6 kg/m²");
     await expect(dialog.locator("span.text-orange-600")).toHaveCount(1);
     await expect(dialog.getByText(/^P\d+$/).first()).toBeVisible();
+    await expect(dialog.getByTestId("evolution-preview")).toHaveText(
+      /^Control \(12 m 10 d\): Peso 9,1 kg \(P\d+\) · Talla 70 cm \(P<1\) · PC 46,2 cm \(P\d+\)$/
+    );
     await dialog.getByRole("button", { name: "Más datos" }).click();
     await expect(dialog.getByLabel("Presión máxima")).toBeVisible();
     await shot(page, "04-nuevo-control", project, false);
@@ -399,16 +402,17 @@ test.describe("Pediatría: crecimiento y percentiles", () => {
       addToEvolution: true,
     });
     await expect(rows).toHaveCount(8);
+    await expect(page.getByText(/Se agregó a la evolución el control del 17\/12\/2026/)).toBeVisible();
 
     // SAP: líneas 3-10-25-50-75-90-97 y se recuerda por médico
-    await page.getByRole("tab", { name: "Peso / edad" }).click();
+    await page.getByRole("tab", { name: "Peso", exact: true }).click();
     await page.getByRole("radio", { name: "SAP" }).click();
     await expect(page.getByText("Percentiles 3, 10, 25, 50, 75, 90, 97 · SAP")).toBeVisible();
     expect(state.patientQueries).toContain("SAP");
     await page.waitForTimeout(300);
     await shot(page, "05-vista-sap", project);
 
-    await page.getByRole("tab", { name: "PC / edad" }).click();
+    await page.getByRole("tab", { name: "Cabeza", exact: true }).click();
     await expect(page.getByText("referencia OMS", { exact: true })).toBeVisible();
     await page.waitForTimeout(300);
     await curvesCard(page).screenshot({ path: `${SHOTS_DIR}/06-sap-pc-referencia-oms-${project}.png` });
@@ -423,10 +427,11 @@ test.describe("Pediatría: crecimiento y percentiles", () => {
 
     // Puntaje Z en la tabla
     await page.getByRole("radio", { name: "Puntaje Z" }).click();
-    await expect(rows.first()).toContainText(/\(z [−+]?\d/);
+    await expect(rows.first()).toContainText(/z [−+]?\d/);
 
     // Borrar pide confirmación con el diálogo del portal
-    await page.getByRole("button", { name: "Eliminar el control del 10/12/2026" }).click();
+    await page.getByRole("button", { name: "Acciones del control del 10/12/2026" }).filter({ visible: true }).click();
+    await page.getByRole("menuitem", { name: "Eliminar" }).click();
     await expect(page.getByRole("alertdialog")).toContainText("¿Eliminar este control?");
     await page.getByRole("button", { name: "Cancelar" }).click();
     await expect(page.getByRole("alertdialog")).toBeHidden();

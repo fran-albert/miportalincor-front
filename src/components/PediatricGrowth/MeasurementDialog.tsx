@@ -32,6 +32,7 @@ import type {
 import { SegmentedControl } from "./SegmentedControl";
 import {
   NOTE_MAX_LENGTH,
+  buildEvolutionLine,
   defaultHeightMode,
   draftBmi,
   draftFromMeasurement,
@@ -202,6 +203,30 @@ export const MeasurementDialog = ({
   const { data: preview } = useGrowthPreview(previewRequest);
   const indicators = previewRequest ? preview?.indicators ?? {} : {};
   const bmi = draftBmi(draft);
+  const evolutionText =
+    previewRequest && preview
+      ? buildEvolutionLine({
+          birthIso,
+          date: draft.date,
+          correctedAgeDays: preview.correctedAgeDays,
+          weightKg: weight ?? null,
+          heightCm: height ?? null,
+          headCircumferenceCm: headCircumference ?? null,
+          indicators,
+        })
+      : previewRequest === null &&
+          sex === null &&
+          (weight !== undefined || height !== undefined || headCircumference !== undefined)
+        ? buildEvolutionLine({
+            birthIso,
+            date: draft.date,
+            correctedAgeDays: null,
+            weightKg: weight ?? null,
+            heightCm: height ?? null,
+            headCircumferenceCm: headCircumference ?? null,
+            indicators: {},
+          })
+        : null;
 
   const ageText = draft.date && draft.date >= birthIso ? formatPediatricAge(birthIso, draft.date) : null;
   const correctedText = draft.date ? formatCorrectedAge(birthIso, draft.date, gestationalAgeWeeks) : null;
@@ -375,13 +400,27 @@ export const MeasurementDialog = ({
           </Collapsible>
 
           {!editing && (
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <Checkbox
-                checked={addToEvolution}
-                onCheckedChange={(checked) => setAddToEvolution(checked === true)}
-              />
-              Pasar a la evolución
-            </label>
+            <div className="space-y-2 border-t border-slate-100 pt-4">
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-800">
+                <Checkbox
+                  checked={addToEvolution}
+                  onCheckedChange={(checked) => setAddToEvolution(checked === true)}
+                />
+                Pasar a la evolución
+              </label>
+              {addToEvolution && (
+                <div className="rounded-md border-l-2 border-greenPrimary/50 bg-slate-50 px-3 py-2.5">
+                  <p className="text-xs text-slate-500">
+                    Se crea una evolución «Control de crecimiento» con este texto:
+                  </p>
+                  <p className="mt-1 text-sm text-slate-800" data-testid="evolution-preview">
+                    {evolutionText ?? (
+                      <span className="text-slate-400">Cargá un dato para ver cómo queda.</span>
+                    )}
+                  </p>
+                </div>
+              )}
+            </div>
           )}
 
           {error && (

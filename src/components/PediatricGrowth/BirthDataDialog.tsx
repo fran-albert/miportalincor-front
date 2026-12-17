@@ -38,10 +38,15 @@ interface Field {
 }
 
 const FIELDS: Field[] = [
-  { key: "fatherHeightCm", id: "father", label: "Altura del padre", unit: "cm", placeholder: "Ej. 178", min: 120, max: 220 },
-  { key: "motherHeightCm", id: "mother", label: "Altura de la madre", unit: "cm", placeholder: "Ej. 165", min: 120, max: 220 },
   { key: "gestationalAgeWeeks", id: "weeks", label: "Semanas de gestación", unit: "sem", placeholder: "Ej. 39", min: 22, max: 44, integer: true },
   { key: "birthWeightKg", id: "birth-weight", label: "Peso al nacer", unit: "kg", placeholder: "Ej. 3,4", min: 0.3, max: 7 },
+  { key: "fatherHeightCm", id: "father", label: "Altura del padre", unit: "cm", placeholder: "Ej. 178", min: 120, max: 220 },
+  { key: "motherHeightCm", id: "mother", label: "Altura de la madre", unit: "cm", placeholder: "Ej. 165", min: 120, max: 220 },
+];
+
+const GROUPS: { title: string; keys: (keyof UpdateGrowthProfileDto)[] }[] = [
+  { title: "Nacimiento", keys: ["gestationalAgeWeeks", "birthWeightKg"] },
+  { title: "Padres (para la talla diana)", keys: ["fatherHeightCm", "motherHeightCm"] },
 ];
 
 type Draft = Record<keyof UpdateGrowthProfileDto, string>;
@@ -97,43 +102,52 @@ export const BirthDataDialog = ({ open, onOpenChange, profile, isSaving, onSubmi
         <DialogHeader>
           <DialogTitle>Datos de nacimiento</DialogTitle>
           <DialogDescription>
-            Con la altura de los padres se calcula la talla diana. Antes de las 37 semanas,
-            hasta los 2 años se usa la edad corregida.
+            Todo es opcional: completá lo que sepas y salteá el resto.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} noValidate className="space-y-3">
-          {FIELDS.map((field) => (
-            <div key={field.key} className="grid grid-cols-[10rem_1fr] items-center gap-3">
-              <Label htmlFor={`birth-${field.id}`} className="text-slate-700">
-                {field.label}
-              </Label>
-              <div className="relative">
-                <Input
-                  id={`birth-${field.id}`}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder={field.placeholder}
-                  value={draft[field.key]}
-                  onChange={(event) => {
-                    setDraft((current) => ({ ...current, [field.key]: event.target.value }));
-                    setError(null);
-                  }}
-                  className="pr-12 tabular-nums"
-                />
-                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-400">
-                  {field.unit}
-                </span>
-              </div>
-            </div>
+        <form onSubmit={handleSubmit} noValidate className="space-y-5">
+          {GROUPS.map((group) => (
+            <fieldset key={group.title} className="space-y-3">
+              <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                {group.title}
+              </legend>
+              {FIELDS.filter((field) => group.keys.includes(field.key)).map((field) => (
+                <div key={field.key} className="grid grid-cols-[9.5rem_1fr] items-center gap-3">
+                  <Label htmlFor={`birth-${field.id}`} className="text-slate-700">
+                    {field.label}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id={`birth-${field.id}`}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder={field.placeholder}
+                      value={draft[field.key]}
+                      onChange={(event) => {
+                        setDraft((current) => ({ ...current, [field.key]: event.target.value }));
+                        setError(null);
+                      }}
+                      className="pr-12 tabular-nums"
+                    />
+                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-400">
+                      {field.unit}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </fieldset>
           ))}
+          <p className="text-xs text-slate-500">
+            Antes de las 37 semanas, hasta los 2 años los percentiles usan la edad corregida.
+          </p>
           {error && (
             <p role="alert" className="text-sm text-red-600">
               {error}
             </p>
           )}
           <DialogFooter className="gap-2 pt-2 sm:gap-0">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              Ahora no
             </Button>
             <Button type="submit" disabled={isSaving}>
               {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

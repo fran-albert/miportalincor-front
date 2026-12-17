@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ageTicks,
+  buildEvolutionLine,
+  percentileWords,
   defaultAgeRange,
   formatAgeTick,
   formatCorrectedAge,
@@ -150,5 +152,45 @@ describe("tarjeta del módulo", () => {
     expect(genderToSex("Masculino")).toBe("M");
     expect(genderToSex("femenino")).toBe("F");
     expect(genderToSex("")).toBeNull();
+  });
+});
+
+describe("línea de la evolución", () => {
+  it("replica el formato de la API", () => {
+    expect(
+      buildEvolutionLine({
+        birthIso: "2025-12-07",
+        date: "2026-02-24",
+        correctedAgeDays: null,
+        weightKg: 6.15,
+        heightCm: 59,
+        headCircumferenceCm: 40,
+        indicators: {
+          WFA: { z: 0.1, percentile: 54.2, source: "WHO" },
+          LHFA: { z: -0.6, percentile: 26.1, source: "WHO" },
+          HCFA: { z: 0, percentile: 50, source: "WHO" },
+        },
+      })
+    ).toBe("Control (2 m 17 d): Peso 6,15 kg (P54) · Talla 59 cm (P26) · PC 40 cm (P50)");
+  });
+
+  it("pone la edad corregida y omite lo que no se midió", () => {
+    expect(
+      buildEvolutionLine({
+        birthIso: "2026-01-01",
+        date: "2026-01-11",
+        correctedAgeDays: 0,
+        weightKg: 2.1,
+        heightCm: null,
+        headCircumferenceCm: null,
+        indicators: { WFA: { z: -2.5, percentile: 0.6, source: "WHO" } },
+      })
+    ).toBe("Control (10 d, corregida 0 d): Peso 2,1 kg (P<1)");
+  });
+
+  it("dice el percentil en palabras", () => {
+    expect(percentileWords({ z: -2, percentile: 2.3, source: "WHO" })).toBe("por debajo de lo esperado");
+    expect(percentileWords({ z: 0, percentile: 50, source: "WHO" })).toBe("en la media");
+    expect(percentileWords({ z: 2, percentile: 97.7, source: "WHO" })).toBe("por encima de lo esperado");
   });
 });
