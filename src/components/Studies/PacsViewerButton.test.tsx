@@ -48,7 +48,7 @@ describe("PacsViewerButton", () => {
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(
-      screen.getByText("Imágenes de la ecografía"),
+      screen.getByRole("heading", { name: "Imágenes del estudio" }),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByRole("img")).toHaveLength(2));
     expect(getStudyPacsImages).toHaveBeenCalledWith(42);

@@ -40,7 +40,7 @@ export function PacsViewerButton({
         size="sm"
         className="h-8 px-2 gap-1 text-teal-700 hover:bg-teal-50 hover:text-teal-800"
         onClick={() => setOpen(true)}
-        title="Ver imágenes de la ecografía"
+        title="Ver imágenes del estudio"
       >
         <ScanEye className="h-4 w-4" />
         <span className="hidden sm:inline text-xs font-medium">
@@ -51,9 +51,9 @@ export function PacsViewerButton({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-4xl gap-0 p-0">
           <DialogHeader className="border-b p-4">
-            <DialogTitle>Imágenes de la ecografía</DialogTitle>
+            <DialogTitle>Imágenes del estudio</DialogTitle>
             <DialogDescription>
-              Imágenes del estudio tal como se recibieron del ecógrafo.
+              Imágenes tal como se recibieron del equipo.
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-[70vh] overflow-y-auto">

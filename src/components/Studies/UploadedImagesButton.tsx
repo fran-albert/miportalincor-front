@@ -15,9 +15,10 @@ interface UploadedImagesButtonProps {
 }
 
 /**
- * "Imágenes (N)": las imágenes que recepción subió a una eco ya firmada y que
- * quedaron en la historia (`ultrasoundImages`). No son las del PACS: esas las
- * abre `PacsViewerButton`. Solo aparece si el estudio tiene alguna.
+ * "Imágenes (N)": las imágenes que quedaron en la historia del estudio
+ * (`ultrasoundImages`): las del PACS que se suman al firmar o al llegar, y las
+ * que subió recepción. Solo aparece si el estudio tiene alguna; en ese caso
+ * el timeline no muestra `PacsViewerButton`.
  */
 export function UploadedImagesButton({ images }: UploadedImagesButtonProps) {
   const [open, setOpen] = useState(false);
@@ -41,7 +42,7 @@ export function UploadedImagesButton({ images }: UploadedImagesButtonProps) {
           event.stopPropagation();
           setOpen(true);
         }}
-        title="Ver las imágenes de la ecografía"
+        title="Ver las imágenes del estudio"
       >
         <Images className="h-4 w-4" />
         <span className="text-xs font-medium">
@@ -55,7 +56,7 @@ export function UploadedImagesButton({ images }: UploadedImagesButtonProps) {
           onClick={(event) => event.stopPropagation()}
         >
           <DialogHeader className="border-b p-4">
-            <DialogTitle>Imágenes de la ecografía</DialogTitle>
+            <DialogTitle>Imágenes del estudio</DialogTitle>
             <DialogDescription>
               Seleccioná una miniatura para verla en detalle.
             </DialogDescription>
@@ -73,7 +74,7 @@ export function UploadedImagesButton({ images }: UploadedImagesButtonProps) {
                   >
                     <img
                       src={image.signedUrl}
-                      alt={`Imagen ${index + 1} de la ecografía`}
+                      alt={`Imagen ${index + 1} del estudio`}
                       className="aspect-square w-full object-cover"
                       loading="lazy"
                     />
@@ -104,7 +105,7 @@ export function UploadedImagesButton({ images }: UploadedImagesButtonProps) {
           <DialogHeader>
             <DialogTitle>
               {selectedIndex === null
-                ? "Imagen de la ecografía"
+                ? "Imagen del estudio"
                 : `Imagen ${selectedIndex + 1}`}
             </DialogTitle>
             <DialogDescription>Vista ampliada.</DialogDescription>

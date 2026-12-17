@@ -27,7 +27,7 @@ describe("UploadedImagesButton", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /Imágenes \(3\)/ }));
 
-    expect(screen.getByText("Imágenes de la ecografía")).toBeInTheDocument();
+    expect(screen.getByText("Imágenes del estudio")).toBeInTheDocument();
     const thumbs = screen.getAllByRole("img");
     expect(thumbs).toHaveLength(3);
     expect(thumbs[0]).toHaveAttribute("src", image(1).signedUrl);
