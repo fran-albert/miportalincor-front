@@ -48,6 +48,7 @@ import {
   usePatientGrowth,
   usePediatricGrowthMutations,
   useReferencePreference,
+  useUpdatePatientSex,
 } from "@/hooks/Pediatric-Growth/usePediatricGrowth";
 import { useToastContext } from "@/hooks/Toast/toast-context";
 import type {
@@ -105,8 +106,14 @@ interface Props {
   sessionUserId: string | undefined;
   sessionName: string | null;
   isDoctor: boolean;
+  isSecretary: boolean;
   isAdmin: boolean;
 }
+
+const SEX_OPTIONS: { value: GrowthSex; label: string }[] = [
+  { value: "M", label: "Varón" },
+  { value: "F", label: "Mujer" },
+];
 
 const REFERENCES: { value: GrowthReference; label: string }[] = [
   { value: "WHO", label: "OMS" },
@@ -138,8 +145,11 @@ export const PediatricGrowthView = ({
   sessionUserId,
   sessionName,
   isDoctor,
+  isSecretary,
   isAdmin,
 }: Props) => {
+  const canEditSex = isSecretary || isAdmin;
+  const updateSex = useUpdatePatientSex(patientUserId);
   const { showSuccess, showError } = useToastContext();
   const queryClient = useQueryClient();
   const [reference, setReference] = useReferencePreference(sessionUserId);
@@ -250,8 +260,25 @@ export const PediatricGrowthView = ({
     }
   };
 
-  const submitProfile = async (value: UpdateGrowthProfileDto): Promise<string | null> => {
+  const saveSex = async (value: GrowthSex): Promise<string | null> => {
     try {
+      await updateSex.mutateAsync(value);
+      showSuccess("Sexo guardado en la ficha", sexLabel(value));
+      return null;
+    } catch (error: unknown) {
+      return apiErrorMessage(error, "No se pudo guardar el sexo. Probá de nuevo.");
+    }
+  };
+
+  const submitProfile = async (
+    value: UpdateGrowthProfileDto,
+    newSex: GrowthSex | null
+  ): Promise<string | null> => {
+    try {
+      if (newSex) {
+        const problem = await saveSex(newSex);
+        if (problem) return problem;
+      }
       await updateProfile.mutateAsync(value);
       showSuccess("Datos de nacimiento guardados");
       setBirthDialogOpen(false);
@@ -395,16 +422,29 @@ export const PediatricGrowthView = ({
       {!sex && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-lg border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900"
+          className="flex flex-col gap-3 rounded-lg border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900 sm:flex-row sm:items-center"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>
-            El paciente no tiene el sexo cargado y sin ese dato no se calculan percentiles ni se
-            dibujan las curvas.{" "}
-            <Link to={`/pacientes/${patientSlug}/perfil`} className="font-medium underline">
-              Cargarlo en el perfil
-            </Link>
+          <AlertTriangle className="hidden h-4 w-4 shrink-0 sm:block" />
+          <p className="flex-1">
+            <span className="font-medium">Falta el sexo del paciente:</span> sin eso no se calculan
+            los percentiles.
+            {!canEditSex && " Pedile a secretaría que lo cargue en la ficha."}
           </p>
+          {canEditSex && (
+            <div className="flex items-center gap-2">
+              {updateSex.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              <SegmentedControl
+                label="Sexo del paciente"
+                value={null}
+                options={SEX_OPTIONS}
+                onChange={async (value) => {
+                  const problem = await saveSex(value);
+                  if (problem) showError("No se pudo guardar", problem);
+                }}
+                className="bg-white"
+              />
+            </div>
+          )}
         </div>
       )}
 
@@ -641,7 +681,9 @@ export const PediatricGrowthView = ({
         open={birthDialogOpen}
         onOpenChange={setBirthDialogOpen}
         profile={profile}
-        isSaving={updateProfile.isPending}
+        sex={sex}
+        canEditSex={canEditSex}
+        isSaving={updateProfile.isPending || updateSex.isPending}
         onSubmit={submitProfile}
       />
 

@@ -9,12 +9,14 @@ import {
   updateGrowthMeasurement,
   updateGrowthProfile,
 } from "@/api/Pediatric-Growth/pediatric-growth.action";
+import { updatePatient } from "@/api/Patient/update-patient.action";
 import type {
   CreateGrowthMeasurementDto,
   GrowthCalculationRequest,
   GrowthMeasurementInput,
   GrowthReference,
   GrowthReferenceQuery,
+  GrowthSex,
   UpdateGrowthProfileDto,
 } from "@/types/Pediatric-Growth/PediatricGrowth";
 
@@ -115,4 +117,21 @@ export const useReferencePreference = (sessionUserId: string | undefined) => {
   };
 
   return [reference, choose] as const;
+};
+
+/**
+ * El sexo vive en la ficha del paciente (`users.gender`): se guarda con el
+ * mismo PUT /patient/:id que usa el perfil, mandando solo ese campo.
+ * La API lo permite a Secretaría y Administración.
+ */
+export const useUpdatePatientSex = (patientId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (sex: GrowthSex) =>
+      updatePatient(patientId, { gender: sex === "M" ? "Masculino" : "Femenino" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["patient"] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
+    },
+  });
 };

@@ -36,7 +36,7 @@ import {
   yScale,
   type XDomain,
 } from "./chart.utils";
-import { SHADOW_COLOR, buildFigure, figureGradients, type FigurePaint } from "./figure";
+import { SHADOW_COLOR, buildFigure, figureGradients, figureVariant, type FigurePaint } from "./figure";
 import {
   formatCm,
   formatDate,
@@ -153,13 +153,14 @@ export interface GrowthPdfProps {
 }
 
 const FigurePdf = ({ sex, ageDays }: { sex: GrowthSex | null; ageDays: number }) => {
-  const shapes = buildFigure(sex, ageDays);
-  const size = 120;
+  const figure = buildFigure(sex, ageDays);
+  const lying = figure.orientation === "lying";
+  const size = lying ? 96 : 120;
   const fill = (paint: FigurePaint) => (paint === "shadow" ? SHADOW_COLOR : `url(#pdf-${paint})`);
   return (
-    <Svg width={90} height={size + 6}>
+    <Svg width={lying ? 104 : 90} height={lying ? 60 : size + 6}>
       <Defs>
-        {figureGradients(false).map((gradient) =>
+        {figureGradients(figureVariant(sex), sex === null).map((gradient) =>
           gradient.type === "radial" ? (
             <RadialGradient key={gradient.id} id={`pdf-${gradient.id}`} cx="35%" cy="30%" r="80%">
               {gradient.stops.map((stop) => (
@@ -175,37 +176,22 @@ const FigurePdf = ({ sex, ageDays }: { sex: GrowthSex | null; ageDays: number })
           )
         )}
       </Defs>
-      <G transform={`translate(45, 3) scale(${size})`}>
-        {shapes.map((shape, index) => {
-          if (shape.kind === "ellipse") {
-            return (
-              <Ellipse
-                key={index}
-                cx={shape.cx}
-                cy={shape.cy}
-                rx={shape.rx}
-                ry={shape.ry}
-                fill={fill(shape.paint)}
-                fillOpacity={shape.paint === "shadow" ? 0.12 : 1}
-              />
-            );
-          }
-          if (shape.kind === "rect") {
-            return (
-              <Rect
-                key={index}
-                x={shape.x}
-                y={shape.y}
-                width={shape.width}
-                height={shape.height}
-                rx={shape.r}
-                ry={shape.r}
-                fill={fill(shape.paint)}
-              />
-            );
-          }
-          return <Path key={index} d={shape.d} fill={fill(shape.paint)} />;
-        })}
+      <G transform={lying ? `translate(4, 52) scale(${size})` : `translate(45, 3) scale(${size})`}>
+        {figure.shapes.map((shape, index) =>
+          shape.kind === "ellipse" ? (
+            <Ellipse
+              key={index}
+              cx={shape.cx}
+              cy={shape.cy}
+              rx={shape.rx}
+              ry={shape.ry}
+              fill={fill(shape.paint)}
+              fillOpacity={shape.paint === "shadow" ? 0.12 : 1}
+            />
+          ) : (
+            <Path key={index} d={shape.d} fill={fill(shape.paint)} />
+          )
+        )}
       </G>
     </Svg>
   );

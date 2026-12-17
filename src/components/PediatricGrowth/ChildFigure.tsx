@@ -5,15 +5,17 @@ import {
   SHADOW_COLOR,
   buildFigure,
   figureGradients,
+  figureVariant,
   rulerScale,
   type FigurePaint,
+  type FigureShape,
 } from "./figure";
 import { formatNumber } from "./growth.utils";
 
 interface Props {
   sex: GrowthSex | null;
   ageDays: number;
-  /** Sin talla se dibuja una silueta gris de referencia. */
+  /** Sin talla (o sin sexo) se dibuja una silueta gris de referencia. */
   heightCm: number | null;
   targetHeight: TargetHeight | null;
   className?: string;
@@ -26,49 +28,121 @@ const TOP = 22;
 const RULER_X = 46;
 const FIGURE_X = 150;
 
+const FigureShapes = ({ shapes, fill }: { shapes: FigureShape[]; fill: (paint: FigurePaint) => string }) => (
+  <>
+    {shapes.map((shape, index) =>
+      shape.kind === "ellipse" ? (
+        <ellipse
+          key={index}
+          cx={shape.cx}
+          cy={shape.cy}
+          rx={shape.rx}
+          ry={shape.ry}
+          fill={fill(shape.paint)}
+          fillOpacity={shape.paint === "shadow" ? 0.12 : 1}
+        />
+      ) : (
+        <path key={index} d={shape.d} fill={fill(shape.paint)} />
+      )
+    )}
+  </>
+);
+
 export const ChildFigure = ({ sex, ageDays, heightCm, targetHeight, className }: Props) => {
   const uid = useId().replace(/:/g, "");
-  const muted = heightCm === null;
+  const muted = heightCm === null || sex === null;
+  const figure = buildFigure(sex, ageDays);
+  const fill = (paint: FigurePaint) => (paint === "shadow" ? SHADOW_COLOR : `url(#${uid}-${paint})`);
+  const gradients = (
+    <defs>
+      {figureGradients(figureVariant(sex), muted).map((gradient) =>
+        gradient.type === "radial" ? (
+          <radialGradient key={gradient.id} id={`${uid}-${gradient.id}`} cx="35%" cy="30%" r="80%">
+            {gradient.stops.map((stop) => (
+              <stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
+            ))}
+          </radialGradient>
+        ) : (
+          <linearGradient key={gradient.id} id={`${uid}-${gradient.id}`} x1="0" y1="0" x2="1" y2="0.3">
+            {gradient.stops.map((stop) => (
+              <stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
+            ))}
+          </linearGradient>
+        )
+      )}
+    </defs>
+  );
+
+  if (figure.orientation === "lying") {
+    // pediómetro: el bebé acostado con la cabeza contra el tope
+    const boardY = 200;
+    const startX = 30;
+    const usable = WIDTH - startX - 24;
+    const maxCm = Math.max(60, Math.ceil(((heightCm ?? 55) * 1.15) / 10) * 10);
+    const pxPerCm = usable / maxCm;
+    const length = (heightCm ?? maxCm * 0.75) * pxPerCm;
+    const ticks: number[] = [];
+    for (let cm = 0; cm <= maxCm; cm += 5) ticks.push(cm);
+    const label = muted
+      ? "Silueta de referencia de un bebé acostado"
+      : `Bebé acostado en el pediómetro: mide ${formatNumber(heightCm ?? 0, 1)} cm`;
+    return (
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={label} className={className}>
+        {gradients}
+        <rect x={startX - 8} y={boardY} width={usable + 16} height={12} rx={2} fill="#f8fafc" stroke="#cbd5e1" />
+        <rect x={startX - 8} y={boardY - 70} width={8} height={82} rx={2} fill="#f1f5f9" stroke="#cbd5e1" />
+        {ticks.map((cm) => (
+          <g key={cm}>
+            <line
+              x1={startX + cm * pxPerCm}
+              x2={startX + cm * pxPerCm}
+              y1={boardY + 12}
+              y2={boardY + (cm % 10 === 0 ? 3 : 7)}
+              stroke={cm % 10 === 0 ? "#94a3b8" : "#cbd5e1"}
+            />
+            {cm % 10 === 0 && (
+              <text x={startX + cm * pxPerCm} y={boardY + 26} textAnchor="middle" fontSize={10} fill="#64748b">
+                {cm}
+              </text>
+            )}
+          </g>
+        ))}
+        <g transform={`translate(${startX} ${boardY}) scale(${length})`}>
+          <FigureShapes shapes={figure.shapes} fill={fill} />
+        </g>
+        {!muted && (
+          <g>
+            <rect x={startX + length} y={boardY - 58} width={6} height={58} rx={2} fill="#f1f5f9" stroke="#cbd5e1" />
+            <text x={startX + length + 3} y={boardY - 66} textAnchor="middle" fontSize={11} fontWeight={600} fill="#0f172a">
+              {formatNumber(heightCm ?? 0, 1)} cm
+            </text>
+          </g>
+        )}
+        <text x={WIDTH / 2} y={boardY + 50} textAnchor="middle" fontSize={10} fill="#94a3b8">
+          Largo acostado
+        </text>
+      </svg>
+    );
+  }
+
   const scale = rulerScale(heightCm, targetHeight);
   const pxPerCm = (FLOOR - TOP) / scale.maxCm;
   const shownHeight = heightCm ?? scale.maxCm * 0.72;
   const figureHeight = shownHeight * pxPerCm;
   const yOf = (cm: number) => FLOOR - cm * pxPerCm;
-  const fill = (paint: FigurePaint) =>
-    paint === "shadow" ? SHADOW_COLOR : `url(#${uid}-${paint})`;
 
   const ticks: number[] = [];
   for (let cm = 0; cm <= scale.maxCm; cm += scale.majorStep / 2) ticks.push(cm);
 
-  const shapes = buildFigure(sex, ageDays);
   const label = muted
-    ? "Silueta de referencia, todavía sin talla cargada"
+    ? "Silueta de referencia"
     : `Figura del paciente junto a una regla: mide ${formatNumber(shownHeight, 1)} cm`;
 
   return (
     <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={label} className={className}>
-      <defs>
-        {figureGradients(muted).map((gradient) =>
-          gradient.type === "radial" ? (
-            <radialGradient key={gradient.id} id={`${uid}-${gradient.id}`} cx="35%" cy="30%" r="80%">
-              {gradient.stops.map((stop) => (
-                <stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
-              ))}
-            </radialGradient>
-          ) : (
-            <linearGradient key={gradient.id} id={`${uid}-${gradient.id}`} x1="0" y1="0" x2="1" y2="0.3">
-              {gradient.stops.map((stop) => (
-                <stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
-              ))}
-            </linearGradient>
-          )
-        )}
-      </defs>
-
-      {/* suelo */}
+      {gradients}
       <line x1={RULER_X - 14} x2={WIDTH - 14} y1={FLOOR} y2={FLOOR} stroke="#e2e8f0" />
 
-      {/* regla */}
       <rect x={RULER_X} y={TOP - 4} width={12} height={FLOOR - TOP + 4} rx={2} fill="#f8fafc" stroke="#cbd5e1" />
       {ticks.map((cm) => {
         const major = cm % scale.majorStep === 0;
@@ -90,8 +164,7 @@ export const ChildFigure = ({ sex, ageDays, heightCm, targetHeight, className }:
         );
       })}
 
-      {/* talla diana */}
-      {targetHeight && scale.targetOnRuler && (
+      {targetHeight && scale.targetOnRuler && !muted && (
         <g>
           <rect
             x={RULER_X}
@@ -113,23 +186,11 @@ export const ChildFigure = ({ sex, ageDays, heightCm, targetHeight, className }:
         </text>
       )}
 
-      {/* figura */}
       <g transform={`translate(${FIGURE_X} ${FLOOR - figureHeight}) scale(${figureHeight})`}>
-        {shapes.map((shape, index) => {
-          const paint = fill(shape.paint);
-          const opacity = shape.paint === "shadow" ? 0.12 : 1;
-          if (shape.kind === "ellipse") {
-            return <ellipse key={index} cx={shape.cx} cy={shape.cy} rx={shape.rx} ry={shape.ry} fill={paint} fillOpacity={opacity} />;
-          }
-          if (shape.kind === "rect") {
-            return <rect key={index} x={shape.x} y={shape.y} width={shape.width} height={shape.height} rx={shape.r} fill={paint} />;
-          }
-          return <path key={index} d={shape.d} fill={paint} />;
-        })}
+        <FigureShapes shapes={figure.shapes} fill={fill} />
       </g>
 
-      {/* altura del chico */}
-      {!muted && (
+      {heightCm !== null && (
         <g>
           <line x1={RULER_X + 12} x2={FIGURE_X + 6} y1={yOf(shownHeight)} y2={yOf(shownHeight)} stroke="#0f172a" strokeOpacity={0.45} strokeDasharray="2 3" />
           <rect x={RULER_X + 16} y={yOf(shownHeight) - 17} width={48} height={15} rx={3} fill="#fff" />

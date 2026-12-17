@@ -240,7 +240,7 @@ export const GrowthEmptyState = ({
             text={
               hasBirthData && birthText
                 ? birthText
-                : "Semanas de gestación, peso al nacer y altura de los padres. Opcional."
+                : "Sexo, semanas de gestación, peso al nacer y altura de los padres. Opcional."
             }
             action={
               <Button variant="outline" onClick={onEditBirth}>

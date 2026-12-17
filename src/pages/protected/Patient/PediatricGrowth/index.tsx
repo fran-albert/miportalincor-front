@@ -13,7 +13,7 @@ import useUserRole from "@/hooks/useRoles";
 const PatientPediatricGrowthPage = () => {
   const { slug = "" } = useParams();
   const id = slug.split("-").pop() ?? "";
-  const { isDoctor, isAdmin, session } = useUserRole();
+  const { isDoctor, isSecretary, isAdmin, session } = useUserRole();
 
   const { patient, isLoading, error } = usePatient({ auth: true, id });
 
@@ -74,6 +74,7 @@ const PatientPediatricGrowthPage = () => {
               session?.firstName ? `${session.firstName} ${session.lastName ?? ""}`.trim() : null
             }
             isDoctor={isDoctor}
+            isSecretary={isSecretary}
             isAdmin={isAdmin}
           />
         )}
