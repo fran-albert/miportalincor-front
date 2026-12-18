@@ -1,5 +1,6 @@
 import useUserRole from "@/hooks/useRoles";
 import {
+  Baby,
   Calendar,
   CalendarCheck,
   ClipboardPlus,
@@ -21,6 +22,9 @@ interface PatientModulesProps {
   onCartonVerdeClick?: () => void;
   onVacunacionClick?: () => void;
   onControlPresionClick?: () => void;
+  onPediatriaClick?: () => void;
+  /** Menor de 19 años: aparece «Pediatría — Crecimiento». */
+  isPediatric?: boolean;
   totalStudies?: number;
 }
 
@@ -33,6 +37,8 @@ export default function PatientModules({
   onCartonVerdeClick,
   onVacunacionClick,
   onControlPresionClick,
+  onPediatriaClick,
+  isPediatric = false,
   totalStudies,
 }: PatientModulesProps) {
   const { isDoctor, isSecretary, isAdmin } = useUserRole();
@@ -78,6 +84,14 @@ export default function PatientModules({
       gradient: "bg-gradient-to-br from-indigo-500 to-indigo-600",
       onClick: onControlPresionClick || (() => {}),
       visible: isDoctor || isSecretary || isAdmin,
+    },
+    {
+      title: "Pediatría — Crecimiento",
+      description: "Peso, talla y perímetro cefálico con percentiles OMS y SAP",
+      icon: Baby,
+      gradient: "bg-gradient-to-br from-cyan-600 to-teal-700",
+      onClick: onPediatriaClick || (() => {}),
+      visible: isPediatric && (isDoctor || isSecretary || isAdmin),
     },
     {
       title: "Estudios e Imágenes",
