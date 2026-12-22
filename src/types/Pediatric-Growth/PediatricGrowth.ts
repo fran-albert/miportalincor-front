@@ -95,6 +95,8 @@ export interface GrowthMeasurementInput {
 export interface CreateGrowthMeasurementDto extends GrowthMeasurementInput {
   userId: string;
   addToEvolution?: boolean;
+  /** Lo que el médico escribe además de las medidas: va en la misma evolución. */
+  evolutionText?: string;
 }
 
 export interface CreatedGrowthMeasurement extends GrowthMeasurement {

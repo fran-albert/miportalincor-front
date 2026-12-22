@@ -250,13 +250,34 @@ const RULES: FieldRule[] = [
 
 export const NOTE_MAX_LENGTH = 300;
 
+export const EVOLUTION_TEXT_MAX_LENGTH = 5000;
+
+/** Desde los 3 años la presión se toma en el control: el campo va a la vista. */
+export const showsBloodPressure = (birthIso: string, dateIso: string): boolean =>
+  Boolean(dateIso) && dateIso >= birthIso && calendarAge(birthIso, dateIso).years >= 3;
+
+const GRAMS_FROM = 1000;
+
+/**
+ * El peso en kg. Un entero de 4 cifras o más está en gramos: «8240» → 8,24.
+ * Con 3 cifras no: «615» puede ser 6,15 sin la coma, y se rechaza.
+ */
+export const parseWeightKg = (text: string): number | null => {
+  const value = parseDecimal(text);
+  if (value === null || !Number.isInteger(value) || value < GRAMS_FROM) return value;
+  return value / 1000;
+};
+
+const parseField = (key: keyof MeasurementDraft, text: string): number | null =>
+  key === "weight" ? parseWeightKg(text) : parseDecimal(text);
+
 /** Un valor para el percentil al tipear: solo si es un número plausible. */
 export const plausibleValue = (
   key: "weight" | "height" | "headCircumference",
   text: string
 ): number | undefined => {
   const rule = RULES.find((item) => item.key === key);
-  const value = parseDecimal(text);
+  const value = parseField(key, text);
   if (!rule || value === null || Number.isNaN(value)) return undefined;
   return value >= rule.min && value <= rule.max ? value : undefined;
 };
@@ -278,7 +299,7 @@ export const validateDraft = (
 
   const numbers: Partial<Record<keyof MeasurementDraft, number>> = {};
   for (const rule of RULES) {
-    const value = parseDecimal(String(draft[rule.key]));
+    const value = parseField(rule.key, String(draft[rule.key]));
     if (value === null) continue;
     if (Number.isNaN(value) || (rule.integer && !Number.isInteger(value))) {
       return { ok: false, error: `${rule.label} no es un número válido.` };
@@ -545,6 +566,10 @@ export interface EvolutionLineInput {
   weightKg: number | null;
   heightCm: number | null;
   headCircumferenceCm: number | null;
+  bmi: number | null;
+  heartRate: number | null;
+  systolic: number | null;
+  diastolic: number | null;
   indicators: Partial<Record<GrowthIndicator, GrowthIndicatorResult>>;
 }
 
@@ -567,6 +592,13 @@ export const buildEvolutionLine = (input: EvolutionLineInput): string => {
   }
   if (input.headCircumferenceCm !== null) {
     parts.push(`PC ${apiNumber(input.headCircumferenceCm, 1)} cm${apiPercentile(input.indicators.HCFA)}`);
+  }
+  if (input.bmi !== null && daysBetween(input.birthIso, input.date) >= TWO_YEARS_DAYS) {
+    parts.push(`IMC ${apiNumber(input.bmi, 1)}${apiPercentile(input.indicators.BMIFA)}`);
+  }
+  if (input.heartRate !== null) parts.push(`FC ${input.heartRate}`);
+  if (input.systolic !== null && input.diastolic !== null) {
+    parts.push(`TA ${input.systolic}/${input.diastolic}`);
   }
   return `Control (${ageText}): ${parts.join(" · ")}`;
 };

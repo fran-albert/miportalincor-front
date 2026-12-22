@@ -234,7 +234,8 @@ export const PediatricGrowthView = ({
 
   const submitMeasurement = async (
     value: ParsedMeasurement,
-    addToEvolution: boolean
+    addToEvolution: boolean,
+    evolutionText?: string
   ): Promise<string | null> => {
     try {
       if (editing) {
@@ -245,6 +246,7 @@ export const PediatricGrowthView = ({
           userId: patientUserId,
           ...value,
           addToEvolution,
+          evolutionText,
         });
         showSuccess(
           "Control guardado",
@@ -674,6 +676,7 @@ export const PediatricGrowthView = ({
         mode={mode}
         editing={editing}
         isSaving={isSaving}
+        canWriteEvolution={isDoctor}
         onSubmit={submitMeasurement}
       />
 

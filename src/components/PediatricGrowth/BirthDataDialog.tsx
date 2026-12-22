@@ -17,7 +17,7 @@ import type {
   GrowthSex,
   UpdateGrowthProfileDto,
 } from "@/types/Pediatric-Growth/PediatricGrowth";
-import { formatNumber, parseDecimal, sexLabel } from "./growth.utils";
+import { formatNumber, parseDecimal, parseWeightKg, sexLabel } from "./growth.utils";
 import { SegmentedControl } from "./SegmentedControl";
 
 interface Props {
@@ -137,7 +137,10 @@ export const BirthDataDialog = ({
     event.preventDefault();
     const value: UpdateGrowthProfileDto = {};
     for (const field of FIELDS) {
-      const parsed = parseDecimal(draft[field.key]);
+      const parsed =
+        field.key === "birthWeightKg"
+          ? parseWeightKg(draft[field.key])
+          : parseDecimal(draft[field.key]);
       if (parsed === null) continue;
       if (
         Number.isNaN(parsed) ||

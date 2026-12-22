@@ -376,7 +376,8 @@ test.describe("Pediatría: crecimiento y percentiles", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("12 m 10 d")).toBeVisible();
     await expect(dialog.getByRole("radio", { name: "Acostado" })).toHaveAttribute("aria-checked", "true");
-    await dialog.getByRole("textbox", { name: "Peso" }).fill("9,1");
+    await dialog.getByRole("textbox", { name: "Peso" }).fill("9100");
+    await expect(dialog.getByTestId("growth-weight-kg")).toHaveText("Son 9,1 kg");
     await dialog.getByRole("textbox", { name: "Talla" }).fill("70");
     await dialog.getByRole("textbox", { name: "Perímetro cefálico" }).fill("46,2");
     await expect(dialog.getByTestId("growth-bmi")).toContainText("18,6 kg/m²");
@@ -387,6 +388,7 @@ test.describe("Pediatría: crecimiento y percentiles", () => {
     );
     await dialog.getByRole("button", { name: "Más datos" }).click();
     await expect(dialog.getByLabel("Presión máxima")).toBeVisible();
+    await dialog.getByLabel("Resto de la consulta").fill("Dieta variada. Gatea, se para.\nCito en 1 mes");
     await shot(page, "04-nuevo-control", project, false);
 
     await dialog.getByRole("button", { name: "Guardar control" }).click();
@@ -400,6 +402,7 @@ test.describe("Pediatría: crecimiento y percentiles", () => {
       heightMode: "LYING",
       headCircumferenceCm: 46.2,
       addToEvolution: true,
+      evolutionText: "Dieta variada. Gatea, se para.\nCito en 1 mes",
     });
     await expect(rows).toHaveCount(8);
     await expect(page.getByText(/Se agregó a la evolución el control del 17\/12\/2026/)).toBeVisible();

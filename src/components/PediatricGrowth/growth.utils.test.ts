@@ -12,6 +12,8 @@ import {
   genderToSex,
   isPediatricPatient,
   parseDecimal,
+  parseWeightKg,
+  showsBloodPressure,
   validateDraft,
   type MeasurementDraft,
 } from "./growth.utils";
@@ -165,6 +167,10 @@ describe("línea de la evolución", () => {
         weightKg: 6.15,
         heightCm: 59,
         headCircumferenceCm: 40,
+        bmi: null,
+        heartRate: null,
+        systolic: null,
+        diastolic: null,
         indicators: {
           WFA: { z: 0.1, percentile: 54.2, source: "WHO" },
           LHFA: { z: -0.6, percentile: 26.1, source: "WHO" },
@@ -183,14 +189,62 @@ describe("línea de la evolución", () => {
         weightKg: 2.1,
         heightCm: null,
         headCircumferenceCm: null,
+        bmi: null,
+        heartRate: null,
+        systolic: null,
+        diastolic: null,
         indicators: { WFA: { z: -2.5, percentile: 0.6, source: "WHO" } },
       })
     ).toBe("Control (10 d, corregida 0 d): Peso 2,1 kg (P<1)");
+  });
+
+  it("desde los 2 años suma el IMC, y la FC y la presión si se tomaron", () => {
+    expect(
+      buildEvolutionLine({
+        birthIso: "2021-09-01",
+        date: "2026-09-02",
+        correctedAgeDays: null,
+        weightKg: 16.9,
+        heightCm: 110,
+        headCircumferenceCm: null,
+        bmi: 13.97,
+        heartRate: 90,
+        systolic: 90,
+        diastolic: 60,
+        indicators: { BMIFA: { z: -1.1, percentile: 13.6, source: "WHO" } },
+      })
+    ).toBe("Control (5 a): Peso 16,9 kg · Talla 110 cm · IMC 14 (P14) · FC 90 · TA 90/60");
   });
 
   it("dice el percentil en palabras", () => {
     expect(percentileWords({ z: -2, percentile: 2.3, source: "WHO" })).toBe("por debajo de lo esperado");
     expect(percentileWords({ z: 0, percentile: 50, source: "WHO" })).toBe("dentro de lo esperado");
     expect(percentileWords({ z: 2, percentile: 97.7, source: "WHO" })).toBe("por encima de lo esperado");
+  });
+});
+
+describe("peso en gramos", () => {
+  it("4 cifras o más son gramos; con coma o menos cifras son kilos", () => {
+    expect(parseWeightKg("8240")).toBe(8.24);
+    expect(parseWeightKg("9 200")).toBe(9.2);
+    expect(parseWeightKg("8,240")).toBe(8.24);
+    expect(parseWeightKg("23,300")).toBe(23.3);
+    expect(parseWeightKg("35")).toBe(35);
+    expect(parseWeightKg("150")).toBe(150);
+    expect(parseWeightKg("")).toBeNull();
+  });
+
+  it("se guarda en kilos y lo ambiguo se rechaza", () => {
+    const result = validateDraft(draft({ weight: "8240" }), "2025-12-07", "2026-03-01");
+    expect(result).toMatchObject({ ok: true, value: { weightKg: 8.24 } });
+    expect(validateDraft(draft({ weight: "924" }), "2025-12-07", "2026-03-01").ok).toBe(false);
+  });
+});
+
+describe("presión a la vista", () => {
+  it("desde los 3 años", () => {
+    expect(showsBloodPressure("2023-12-07", "2026-12-06")).toBe(false);
+    expect(showsBloodPressure("2023-12-07", "2026-12-07")).toBe(true);
+    expect(showsBloodPressure("2023-12-07", "")).toBe(false);
   });
 });

@@ -31,6 +31,7 @@ import type {
 } from "@/types/Pediatric-Growth/PediatricGrowth";
 import { SegmentedControl } from "./SegmentedControl";
 import {
+  EVOLUTION_TEXT_MAX_LENGTH,
   NOTE_MAX_LENGTH,
   buildEvolutionLine,
   defaultHeightMode,
@@ -39,9 +40,12 @@ import {
   formatBmi,
   formatCorrectedAge,
   formatIndicator,
+  formatKg,
   formatPediatricAge,
   isOutOfRange,
+  parseDecimal,
   plausibleValue,
+  showsBloodPressure,
   toIsoDate,
   validateDraft,
   type MeasurementDraft,
@@ -61,7 +65,13 @@ interface Props {
   /** Con un control, el diálogo lo corrige; sin control, carga uno nuevo. */
   editing: GrowthMeasurement | null;
   isSaving: boolean;
-  onSubmit: (value: ParsedMeasurement, addToEvolution: boolean) => Promise<string | null>;
+  /** Solo un médico escribe en la evolución. */
+  canWriteEvolution: boolean;
+  onSubmit: (
+    value: ParsedMeasurement,
+    addToEvolution: boolean,
+    evolutionText?: string
+  ) => Promise<string | null>;
 }
 
 const HEIGHT_MODES: { value: HeightMode; label: string }[] = [
@@ -151,10 +161,12 @@ export const MeasurementDialog = ({
   mode,
   editing,
   isSaving,
+  canWriteEvolution,
   onSubmit,
 }: Props) => {
   const [draft, setDraft] = useState<MeasurementDraft>(() => emptyDraft(birthIso));
   const [addToEvolution, setAddToEvolution] = useState(true);
+  const [evolutionText, setEvolutionText] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -163,6 +175,7 @@ export const MeasurementDialog = ({
     const next = editing ? draftFromMeasurement(editing) : emptyDraft(birthIso);
     setDraft(next);
     setAddToEvolution(true);
+    setEvolutionText("");
     setError(null);
     setMoreOpen(
       Boolean(editing && (editing.heartRate || editing.systolic || editing.note))
@@ -203,7 +216,15 @@ export const MeasurementDialog = ({
   const { data: preview } = useGrowthPreview(previewRequest);
   const indicators = previewRequest ? preview?.indicators ?? {} : {};
   const bmi = draftBmi(draft);
-  const evolutionText =
+  const vitals = {
+    heartRate: parseDecimal(draft.heartRate) || null,
+    systolic: parseDecimal(draft.systolic) || null,
+    diastolic: parseDecimal(draft.diastolic) || null,
+  };
+  const weightInGrams = weight !== undefined && weight !== parseDecimal(draft.weight);
+  const pressureInView = showsBloodPressure(birthIso, draft.date);
+  const writesEvolution = canWriteEvolution && !editing && addToEvolution;
+  const evolutionLine =
     previewRequest && preview
       ? buildEvolutionLine({
           birthIso,
@@ -212,6 +233,8 @@ export const MeasurementDialog = ({
           weightKg: weight ?? null,
           heightCm: height ?? null,
           headCircumferenceCm: headCircumference ?? null,
+          bmi: preview.bmi,
+          ...vitals,
           indicators,
         })
       : previewRequest === null &&
@@ -224,6 +247,8 @@ export const MeasurementDialog = ({
             weightKg: weight ?? null,
             heightCm: height ?? null,
             headCircumferenceCm: headCircumference ?? null,
+            bmi,
+            ...vitals,
             indicators: {},
           })
         : null;
@@ -238,13 +263,48 @@ export const MeasurementDialog = ({
       setError(result.error);
       return;
     }
-    const problem = await onSubmit(result.value, addToEvolution);
+    const problem = await onSubmit(
+      result.value,
+      canWriteEvolution && addToEvolution,
+      writesEvolution ? evolutionText.trim() || undefined : undefined
+    );
     if (problem) setError(problem);
   };
 
+  const pressureField = (
+    <div className="grid grid-cols-[7.5rem_1fr] items-center gap-3">
+      <span className="text-sm font-medium text-slate-700">Presión</span>
+      <div className="flex items-center gap-2">
+        <Input
+          aria-label="Presión máxima"
+          inputMode="numeric"
+          placeholder="Máx."
+          value={draft.systolic}
+          onChange={(event) => setField("systolic", event.target.value)}
+          className="tabular-nums"
+        />
+        <span className="text-slate-400">/</span>
+        <Input
+          aria-label="Presión mínima"
+          inputMode="numeric"
+          placeholder="Mín."
+          value={draft.diastolic}
+          onChange={(event) => setField("diastolic", event.target.value)}
+          className="tabular-nums"
+        />
+      </div>
+    </div>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        className="max-h-[92vh] overflow-y-auto sm:max-w-lg"
+        onInteractOutside={(event) => {
+          // Un clic afuera no puede borrar lo que ya escribió.
+          if (evolutionText.trim()) event.preventDefault();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{editing ? "Corregir control" : "Nuevo control"}</DialogTitle>
           <DialogDescription>
@@ -287,6 +347,11 @@ export const MeasurementDialog = ({
             onChange={(value) => setField("weight", value)}
             hint={<IndicatorHint result={indicators.WFA} mode={mode} hidden={weight === undefined} />}
           />
+          {weightInGrams && (
+            <p className="!mt-1 pl-[8.25rem] text-xs text-slate-500" data-testid="growth-weight-kg">
+              Son {formatKg(weight)}
+            </p>
+          )}
 
           <div className="space-y-2">
             <NumberField
@@ -344,6 +409,8 @@ export const MeasurementDialog = ({
             </p>
           )}
 
+          {pressureInView && pressureField}
+
           <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
             <CollapsibleTrigger asChild>
               <Button type="button" variant="ghost" size="sm" className="-ml-2 text-slate-600">
@@ -362,44 +429,25 @@ export const MeasurementDialog = ({
                 value={draft.heartRate}
                 onChange={(value) => setField("heartRate", value)}
               />
-              <div className="grid grid-cols-[7.5rem_1fr] items-center gap-3">
-                <span className="text-sm font-medium text-slate-700">Presión</span>
-                <div className="flex items-center gap-2">
-                  <Input
-                    aria-label="Presión máxima"
-                    inputMode="numeric"
-                    placeholder="Máx."
-                    value={draft.systolic}
-                    onChange={(event) => setField("systolic", event.target.value)}
-                    className="tabular-nums"
-                  />
-                  <span className="text-slate-400">/</span>
-                  <Input
-                    aria-label="Presión mínima"
-                    inputMode="numeric"
-                    placeholder="Mín."
-                    value={draft.diastolic}
-                    onChange={(event) => setField("diastolic", event.target.value)}
-                    className="tabular-nums"
+              {!pressureInView && pressureField}
+              {!writesEvolution && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="growth-note" className="text-slate-700">
+                    Nota
+                  </Label>
+                  <Textarea
+                    id="growth-note"
+                    rows={2}
+                    maxLength={NOTE_MAX_LENGTH}
+                    value={draft.note}
+                    onChange={(event) => setField("note", event.target.value)}
                   />
                 </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="growth-note" className="text-slate-700">
-                  Nota
-                </Label>
-                <Textarea
-                  id="growth-note"
-                  rows={2}
-                  maxLength={NOTE_MAX_LENGTH}
-                  value={draft.note}
-                  onChange={(event) => setField("note", event.target.value)}
-                />
-              </div>
+              )}
             </CollapsibleContent>
           </Collapsible>
 
-          {!editing && (
+          {!editing && canWriteEvolution && (
             <div className="space-y-2 border-t border-slate-100 pt-4">
               <label className="flex items-center gap-2 text-sm font-medium text-slate-800">
                 <Checkbox
@@ -409,16 +457,36 @@ export const MeasurementDialog = ({
                 Pasar a la evolución
               </label>
               {addToEvolution && (
-                <div className="rounded-md border-l-2 border-greenPrimary/50 bg-slate-50 px-3 py-2.5">
-                  <p className="text-xs text-slate-500">
-                    Se crea una evolución «Control de crecimiento» con este texto:
-                  </p>
-                  <p className="mt-1 text-sm text-slate-800" data-testid="evolution-preview">
-                    {evolutionText ?? (
-                      <span className="text-slate-400">Cargá un dato para ver cómo queda.</span>
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="growth-evolution" className="text-slate-700">
+                      Resto de la consulta
+                    </Label>
+                    <Textarea
+                      id="growth-evolution"
+                      rows={5}
+                      maxLength={EVOLUTION_TEXT_MAX_LENGTH}
+                      placeholder="Vacunas, alimentación, desarrollo, indicaciones, próximo control…"
+                      value={evolutionText}
+                      onChange={(event) => setEvolutionText(event.target.value)}
+                    />
+                  </div>
+                  <div className="rounded-md border-l-2 border-greenPrimary/50 bg-slate-50 px-3 py-2.5">
+                    <p className="text-xs text-slate-500">
+                      Queda todo en una sola evolución, «Control de crecimiento»:
+                    </p>
+                    <p className="mt-1 text-sm text-slate-800" data-testid="evolution-preview">
+                      {evolutionLine ?? (
+                        <span className="text-slate-400">Cargá un dato para ver cómo queda.</span>
+                      )}
+                    </p>
+                    {evolutionText.trim() && (
+                      <p className="mt-1 whitespace-pre-line break-words text-sm text-slate-800">
+                        {evolutionText.trim()}
+                      </p>
                     )}
-                  </p>
-                </div>
+                  </div>
+                </>
               )}
             </div>
           )}
