@@ -7,7 +7,7 @@ export {
 } from './useCheckupTypeMutations';
 
 // Patient Schedules
-export { usePatientSchedules } from './usePatientSchedules';
+export { usePatientSchedules, usePatientCheckupCompletions } from './usePatientSchedules';
 export { useMyCheckupSchedules } from './useMyCheckupSchedules';
 export {
   useAssignCheckupToPatient,

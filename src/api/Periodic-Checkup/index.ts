@@ -3,7 +3,7 @@ export { getCheckupTypes, getActiveCheckupTypes, getCheckupTypeById } from './ge
 export { createCheckupType, updateCheckupType, deleteCheckupType } from './checkup-type-mutations.action';
 
 // Patient Schedules
-export { getPatientSchedules, getScheduleById } from './get-patient-schedules.action';
+export { getPatientSchedules, getScheduleById, getPatientCheckupCompletions } from './get-patient-schedules.action';
 export { getMyCheckupSchedules } from './get-my-checkup-schedules.action';
 export {
   assignCheckupToPatient,

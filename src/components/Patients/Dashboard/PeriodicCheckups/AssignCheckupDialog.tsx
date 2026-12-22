@@ -18,10 +18,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useActiveCheckupTypes } from "@/hooks/Periodic-Checkup";
-import { useAssignCheckupToPatient } from "@/hooks/Periodic-Checkup";
+import { useAssignCheckupToPatient, useUpdatePatientSchedule } from "@/hooks/Periodic-Checkup";
 import { PatientCheckupSchedule } from "@/types/Periodic-Checkup/PeriodicCheckup";
 import { useToastContext } from "@/hooks/Toast/toast-context";
 import { Loader2 } from "lucide-react";
+import { format, parseISO } from "date-fns";
 
 interface AssignCheckupDialogProps {
   open: boolean;
@@ -57,7 +58,9 @@ export function AssignCheckupDialog({
   existingSchedules,
 }: AssignCheckupDialogProps) {
   const { checkupTypes, isLoading: isLoadingTypes } = useActiveCheckupTypes();
-  const { mutateAsync: assignCheckup, isPending } = useAssignCheckupToPatient();
+  const { mutateAsync: assignCheckup, isPending: isAssigning } = useAssignCheckupToPatient();
+  const { mutateAsync: updateSchedule, isPending: isUpdating } = useUpdatePatientSchedule(patientId);
+  const isPending = isAssigning || isUpdating;
   const { showSuccess, showError } = useToastContext();
 
   const [selectedTypeId, setSelectedTypeId] = useState<string>("");
@@ -65,10 +68,9 @@ export function AssignCheckupDialog({
   const [selectedYear, setSelectedYear] = useState<string>("");
   const [notes, setNotes] = useState("");
 
-  // Filter out already assigned checkup types
-  const existingTypeIds = existingSchedules.map((s) => s.checkupTypeId);
-  const availableTypes = checkupTypes.filter(
-    (t) => !existingTypeIds.includes(t.id)
+  // Hay un solo chequeo programado por tipo: si ya lo tiene, se cambia la fecha
+  const existingSchedule = existingSchedules.find(
+    (s) => String(s.checkupTypeId) === selectedTypeId
   );
 
   const handleSubmit = async () => {
@@ -86,6 +88,15 @@ export function AssignCheckupDialog({
     const nextDueDate = `${selectedYear}-${selectedMonth}-01`;
 
     try {
+      if (existingSchedule) {
+        await updateSchedule({
+          id: existingSchedule.id,
+          dto: { nextDueDate, notes: notes || undefined },
+        });
+        showSuccess("Próximo chequeo actualizado");
+        handleOpenChange(false);
+        return;
+      }
       await assignCheckup({
         patientId: Number(patientId),
         checkupTypeId: Number(selectedTypeId),
@@ -96,7 +107,9 @@ export function AssignCheckupDialog({
       onOpenChange(false);
       resetForm();
     } catch {
-      showError("Error al asignar el chequeo");
+      showError(
+        existingSchedule ? "Error al cambiar la fecha" : "Error al asignar el chequeo"
+      );
     }
   };
 
@@ -131,17 +144,13 @@ export function AssignCheckupDialog({
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Cargando tipos...
                 </div>
-              ) : availableTypes.length === 0 ? (
-                <p className="text-sm text-gray-500">
-                  El paciente ya tiene todos los tipos de chequeo asignados
-                </p>
               ) : (
                 <Select value={selectedTypeId} onValueChange={setSelectedTypeId}>
                   <SelectTrigger>
                     <SelectValue placeholder="Seleccionar tipo de chequeo" />
                   </SelectTrigger>
                   <SelectContent>
-                    {availableTypes.map((type) => (
+                    {checkupTypes.map((type) => (
                       <SelectItem key={type.id} value={String(type.id)}>
                         <div className="flex flex-col">
                           <span>{type.name}</span>
@@ -155,6 +164,13 @@ export function AssignCheckupDialog({
                     ))}
                   </SelectContent>
                 </Select>
+              )}
+              {existingSchedule && (
+                <p className="text-sm text-gray-600">
+                  Ya lo tiene programado para el{" "}
+                  {format(parseISO(existingSchedule.nextDueDate), "dd/MM/yyyy")}. Se
+                  cambia esa fecha y los controles hechos no se tocan.
+                </p>
               )}
             </div>
 
@@ -212,10 +228,10 @@ export function AssignCheckupDialog({
           </Button>
           <Button
             onClick={handleSubmit}
-            disabled={isPending || !selectedTypeId || !selectedMonth || !selectedYear || availableTypes.length === 0}
+            disabled={isPending || !selectedTypeId || !selectedMonth || !selectedYear}
           >
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Asignar
+            {existingSchedule ? "Cambiar fecha" : "Asignar"}
           </Button>
         </DialogFooter>
       </DialogContent>
