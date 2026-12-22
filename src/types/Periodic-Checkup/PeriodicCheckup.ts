@@ -25,6 +25,16 @@ export interface PatientCheckupSchedule {
   hasUpcomingAppointment?: boolean;
 }
 
+/** Un control que ya se hizo. Queda aunque se elimine el chequeo programado */
+export interface CheckupCompletion {
+  id: number;
+  checkupTypeId: number;
+  checkupTypeName?: string;
+  completedDate: string;
+  source: "manual" | "appointment" | "migrated";
+  notes?: string;
+}
+
 export interface CreateCheckupTypeDto {
   name: string;
   description?: string;

@@ -3,9 +3,11 @@ import { usePatient } from "@/hooks/Patient/usePatient";
 import { useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import BreadcrumbComponent from "@/components/Breadcrumb";
-import { usePatientSchedules } from "@/hooks/Periodic-Checkup";
-import { PatientCheckupSchedule } from "@/types/Periodic-Checkup/PeriodicCheckup";
+import { usePatientCheckupCompletions, usePatientSchedules } from "@/hooks/Periodic-Checkup";
+import { CheckupCompletion, PatientCheckupSchedule } from "@/types/Periodic-Checkup/PeriodicCheckup";
 import { AssignCheckupDialog } from "@/components/Patients/Dashboard/PeriodicCheckups/AssignCheckupDialog";
+import { ChangeNextCheckupDialog } from "@/components/Patients/Dashboard/PeriodicCheckups/ChangeNextCheckupDialog";
+import { CompletedCheckupsList } from "@/components/Patients/Dashboard/PeriodicCheckups/CompletedCheckupsList";
 import { CompleteCheckupDialog } from "@/components/Patients/Dashboard/PeriodicCheckups/CompleteCheckupDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -46,11 +48,13 @@ const PatientPeriodicCheckupsPage = () => {
   });
 
   const { schedules, isLoading: isLoadingSchedules } = usePatientSchedules(patient?.userId);
+  const { completions, isError: completionsError } = usePatientCheckupCompletions(patient?.userId);
   const { mutateAsync: deleteSchedule, isPending: isDeleting } = useDeletePatientSchedule(patient?.userId);
   const { showSuccess, showError } = useToastContext();
 
   const [showAssignDialog, setShowAssignDialog] = useState(false);
   const [selectedSchedule, setSelectedSchedule] = useState<PatientCheckupSchedule | null>(null);
+  const [scheduleToReschedule, setScheduleToReschedule] = useState<PatientCheckupSchedule | null>(null);
   const [scheduleToDelete, setScheduleToDelete] = useState<PatientCheckupSchedule | null>(null);
 
   const getStatusBadge = (schedule: PatientCheckupSchedule) => {
@@ -90,6 +94,15 @@ const PatientPeriodicCheckupsPage = () => {
       return dateStr;
     }
   };
+
+  // Controles hechos de chequeos que ya no están programados
+  const unscheduledCompletions = completions.filter(
+    (c) => !schedules.some((s) => s.checkupTypeId === c.checkupTypeId)
+  );
+  const unscheduledByType = unscheduledCompletions.reduce<Record<number, CheckupCompletion[]>>(
+    (groups, c) => ({ ...groups, [c.checkupTypeId]: [...(groups[c.checkupTypeId] ?? []), c] }),
+    {}
+  );
 
   const handleDeleteSchedule = async () => {
     if (!scheduleToDelete) return;
@@ -188,7 +201,7 @@ const PatientPeriodicCheckupsPage = () => {
                     key={schedule.id}
                     className="p-4 border rounded-lg hover:bg-gray-50 transition-colors"
                   >
-                    <div className="flex items-start justify-between">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
                           <h4 className="font-semibold text-lg">
@@ -217,8 +230,13 @@ const PatientPeriodicCheckupsPage = () => {
                             </div>
                           )}
                         </div>
+                        <CompletedCheckupsList
+                          completions={completions.filter(
+                            (c) => c.checkupTypeId === schedule.checkupTypeId
+                          )}
+                        />
                       </div>
-                      <div className="flex gap-2 ml-4">
+                      <div className="flex flex-col gap-2 sm:ml-4 sm:flex-row">
                         <Button
                           variant="outline"
                           size="sm"
@@ -227,8 +245,16 @@ const PatientPeriodicCheckupsPage = () => {
                           Completar
                         </Button>
                         <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setScheduleToReschedule(schedule)}
+                        >
+                          Cambiar fecha
+                        </Button>
+                        <Button
                           variant="ghost"
                           size="sm"
+                          aria-label="Eliminar chequeo"
                           className="text-red-500 hover:text-red-700 hover:bg-red-50"
                           onClick={() => setScheduleToDelete(schedule)}
                         >
@@ -237,6 +263,25 @@ const PatientPeriodicCheckupsPage = () => {
                       </div>
                     </div>
                   </div>
+                ))}
+              </div>
+            )}
+
+            {completionsError && (
+              <p className="mt-4 text-sm text-red-600">
+                No se pudieron cargar los controles hechos.
+              </p>
+            )}
+
+            {unscheduledCompletions.length > 0 && (
+              <div className="mt-6 border-t pt-4">
+                <h3 className="font-medium">Controles hechos sin próximo programado</h3>
+                {Object.entries(unscheduledByType).map(([typeId, items]) => (
+                  <CompletedCheckupsList
+                    key={typeId}
+                    title={items[0].checkupTypeName || "Chequeo"}
+                    completions={items}
+                  />
                 ))}
               </div>
             )}
@@ -261,13 +306,21 @@ const PatientPeriodicCheckupsPage = () => {
         />
       )}
 
+      {scheduleToReschedule && (
+        <ChangeNextCheckupDialog
+          schedule={scheduleToReschedule}
+          patientId={patient?.userId || 0}
+          onClose={() => setScheduleToReschedule(null)}
+        />
+      )}
+
       <AlertDialog open={!!scheduleToDelete} onOpenChange={(open) => !open && setScheduleToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Eliminar chequeo periódico</AlertDialogTitle>
             <AlertDialogDescription>
               ¿Estás seguro de que deseas eliminar el chequeo "{scheduleToDelete?.checkupType?.name}"?
-              Esta acción no se puede deshacer.
+              El paciente deja de recibir recordatorios. Los controles hechos se conservan.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
