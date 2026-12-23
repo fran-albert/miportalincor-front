@@ -19,6 +19,12 @@ interface Props {
 const formatBirthDate = (birthDate?: string | null) => {
   if (!birthDate) return "-";
 
+  const dayFirst = birthDate.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (dayFirst) return `${dayFirst[1]}/${dayFirst[2]}/${dayFirst[3]}`;
+
+  const yearFirst = birthDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (yearFirst) return `${yearFirst[3]}/${yearFirst[2]}/${yearFirst[1]}`;
+
   const parsed = new Date(birthDate);
   if (Number.isNaN(parsed.getTime())) return String(birthDate);
 

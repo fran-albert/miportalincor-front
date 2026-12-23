@@ -6,7 +6,7 @@ import {
   Dialog,
   DialogContent,
 } from "@/components/ui/dialog";
-import { useForm } from "react-hook-form";
+import { DefaultValues, useForm } from "react-hook-form";
 import { useToastContext } from "@/hooks/Toast/toast-context";
 import {
   Form,
@@ -24,6 +24,7 @@ import { companySchema } from "@/validators/Company/company.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ApiError } from "@/types/Error/ApiError";
+import { Company } from "@/types/Company/Company";
 import {
   Building2,
   MapPin,
@@ -31,19 +32,45 @@ import {
   Phone,
   Calendar,
   CreditCard,
-  Plus
+  Plus,
+  Save,
 } from "lucide-react";
 
 interface Props {
   isOpen: boolean;
   setIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  company?: Company;
 }
 
-export default function CreateCompanyDialog({ isOpen, setIsOpen }: Props) {
-  const form = useForm<z.infer<typeof companySchema>>({
+type CompanyFormValues = z.infer<typeof companySchema>;
+
+const getCompanyFormValues = (
+  company: Company
+): DefaultValues<CompanyFormValues> => ({
+  name: company.name,
+  taxId: company.taxId,
+  email: company.email ?? "",
+  phone: company.phone,
+  address: {
+    street: company.addressData?.street ?? "",
+    number: company.addressData?.number ?? "",
+    description: company.addressData?.description ?? "",
+    phoneNumber: company.addressData?.phoneNumber ?? "",
+    city: company.addressData?.city,
+  },
+});
+
+export default function CreateCompanyDialog({
+  isOpen,
+  setIsOpen,
+  company,
+}: Props) {
+  const form = useForm<CompanyFormValues>({
     resolver: zodResolver(companySchema),
   });
-  const { addCompanyMutations } = useCompanyMutations();
+  const { addCompanyMutations, updateCompanyMutations } = useCompanyMutations();
+  const isPending =
+    addCompanyMutations.isPending || updateCompanyMutations.isPending;
   const { promiseToast } = useToastContext();
   const { setValue, watch } = form;
 
@@ -57,6 +84,8 @@ export default function CreateCompanyDialog({ isOpen, setIsOpen }: Props) {
   const handleStateChange = (state: State) => {
     setSelectedState(state);
     setSelectedCity(undefined);
+    setValue("address.city.id", undefined as unknown as number);
+    setValue("address.city.name", undefined as unknown as string);
     // Don't reset address.city.state here as it causes the select to reset
     // The StateSelect component already handles updating this value
   };
@@ -78,13 +107,13 @@ export default function CreateCompanyDialog({ isOpen, setIsOpen }: Props) {
 
   useEffect(() => {
     if (isOpen) {
-      form.reset();
-      setSelectedState(undefined);
-      setSelectedCity(undefined);
+      form.reset(company ? getCompanyFormValues(company) : undefined);
+      setSelectedState(company?.addressData?.city?.state);
+      setSelectedCity(company?.addressData?.city);
     }
-  }, [isOpen, form]);
+  }, [isOpen, form, company]);
 
-  async function onSubmit(values: z.infer<typeof companySchema>) {
+  async function onSubmit(values: CompanyFormValues) {
     const addressData = {
       street: values.address.street || "",
       number: values.address.number || "",
@@ -111,19 +140,26 @@ export default function CreateCompanyDialog({ isOpen, setIsOpen }: Props) {
       addressData
     };
     try {
-      const promise = addCompanyMutations.mutateAsync(payload);
+      const promise = company
+        ? updateCompanyMutations.mutateAsync({
+            id: company.id,
+            company: payload,
+          })
+        : addCompanyMutations.mutateAsync(payload);
 
       await promiseToast(promise, {
         loading: {
-          title: "Creando empresa...",
+          title: company ? "Guardando cambios..." : "Creando empresa...",
           description: "Por favor espera mientras procesamos tu solicitud",
         },
         success: {
-          title: "¡Empresa creada!",
-          description: "La empresa se ha creado exitosamente",
+          title: company ? "¡Empresa actualizada!" : "¡Empresa creada!",
+          description: company
+            ? "Los cambios quedaron guardados"
+            : "La empresa se ha creado exitosamente",
         },
         error: (error: ApiError) => ({
-          title: "Error al crear empresa",
+          title: company ? "Error al editar empresa" : "Error al crear empresa",
           description:
             error.response?.data?.message || "Ha ocurrido un error inesperado",
         }),
@@ -131,7 +167,7 @@ export default function CreateCompanyDialog({ isOpen, setIsOpen }: Props) {
 
       handleClose();
     } catch (error) {
-      console.error("Error al crear la empresa", error);
+      console.error("Error al guardar la empresa", error);
     }
   }
 
@@ -152,7 +188,9 @@ export default function CreateCompanyDialog({ isOpen, setIsOpen }: Props) {
               <Building2 className="h-6 w-6 text-white" />
             </div>
             <div className="flex-1">
-              <h2 className="text-2xl font-bold">Agregar Nueva Empresa</h2>
+              <h2 className="text-2xl font-bold">
+                {company ? "Editar Empresa" : "Agregar Nueva Empresa"}
+              </h2>
               <p className="text-sm text-white/80 mt-1">
                 Complete la información de la empresa y su dirección
               </p>
@@ -163,21 +201,23 @@ export default function CreateCompanyDialog({ isOpen, setIsOpen }: Props) {
         {/* Scrollable Content */}
         <div className="p-6 space-y-6 overflow-y-auto max-h-[calc(90vh-200px)]">
           {/* Info Card - Fecha */}
-          <div className="bg-blue-50 border-l-4 border-l-blue-500 rounded-lg p-4">
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center flex-shrink-0">
-                <Calendar className="h-4 w-4 text-blue-600" />
-              </div>
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-blue-900">
-                  Fecha de Registro
-                </p>
-                <p className="text-xs text-blue-700 mt-1 capitalize">
-                  {currentDate}
-                </p>
+          {!company && (
+            <div className="bg-blue-50 border-l-4 border-l-blue-500 rounded-lg p-4">
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center flex-shrink-0">
+                  <Calendar className="h-4 w-4 text-blue-600" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-blue-900">
+                    Fecha de Registro
+                  </p>
+                  <p className="text-xs text-blue-700 mt-1 capitalize">
+                    {currentDate}
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -258,6 +298,7 @@ export default function CreateCompanyDialog({ isOpen, setIsOpen }: Props) {
                           <Input
                             {...field}
                             type="email"
+                            maxLength={50}
                             placeholder="correo@empresa.com"
                             className="focus:ring-2 focus:ring-greenPrimary focus:border-greenPrimary"
                           />
@@ -331,6 +372,8 @@ export default function CreateCompanyDialog({ isOpen, setIsOpen }: Props) {
                         <FormControl>
                           <CitySelect
                             control={form.control}
+                            name="address.city"
+                            currentState={selectedState}
                             idState={selectedState ? Number(selectedState.id) : 0}
                             onCityChange={handleCityChange}
                           />
@@ -440,24 +483,28 @@ export default function CreateCompanyDialog({ isOpen, setIsOpen }: Props) {
               variant="outline"
               onClick={handleClose}
               className="px-6 hover:bg-gray-50"
-              disabled={addCompanyMutations.isPending}
+              disabled={isPending}
             >
               Cancelar
             </Button>
             <Button
               onClick={form.handleSubmit(onSubmit)}
-              disabled={addCompanyMutations.isPending}
+              disabled={isPending}
               className="px-6 bg-greenPrimary hover:bg-greenPrimary/90 text-white shadow-md min-w-[160px] flex items-center justify-center"
             >
-              {addCompanyMutations.isPending ? (
+              {isPending ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
                   Guardando...
                 </>
               ) : (
                 <>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Guardar Empresa
+                  {company ? (
+                    <Save className="h-4 w-4 mr-2" />
+                  ) : (
+                    <Plus className="h-4 w-4 mr-2" />
+                  )}
+                  {company ? "Guardar Cambios" : "Guardar Empresa"}
                 </>
               )}
             </Button>

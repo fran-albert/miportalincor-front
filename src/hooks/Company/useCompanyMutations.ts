@@ -1,7 +1,7 @@
-import { updateBlodTest } from "@/api/Blod-Test/update-blod-test.action";
 import { createCompany } from "@/api/Company/create-company.action";
 import { deleteCompany } from "@/api/Company/delete-company.action";
-import { BloodTestMutationPayload } from "@/types/Blod-Test/Blod-Test";
+import { updateCompany } from "@/api/Company/update-company.action";
+import { UpdateCompanyDto } from "@/types/Company/Company";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 
@@ -21,13 +21,13 @@ export const useCompanyMutations = () => {
     });
 
     const updateCompanyMutations = useMutation({
-        mutationFn: ({ id, blodTest }: { id: number; blodTest: BloodTestMutationPayload }) => updateBlodTest(id, blodTest),
-        onSuccess: (company, variables, context) => {
-            queryClient.invalidateQueries({ queryKey: ['companys'] });
-            console.log("company updated", company, variables, context);
+        mutationFn: ({ id, company }: { id: number; company: UpdateCompanyDto }) => updateCompany(id, company),
+        onSuccess: (company, { id }) => {
+            queryClient.setQueryData(['company', id], company);
+            queryClient.invalidateQueries({ queryKey: ['companies'] });
         },
-        onError: (error, variables, context) => {
-            console.log("Error updating blodTest", error, variables, context);
+        onError: (error) => {
+            console.error("Error updating company", error);
         },
     });
 

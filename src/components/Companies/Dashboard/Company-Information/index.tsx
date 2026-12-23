@@ -1,10 +1,13 @@
-import React from "react";
+import React, { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Phone, Mail, MapPin, Building2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Phone, Mail, MapPin, Building2, Edit2 } from "lucide-react";
 import { formatCuilCuit, formatAddress } from "@/common/helpers/helpers";
 import { Company } from "@/types/Company/Company";
 import { motion } from "framer-motion";
+import useUserRole from "@/hooks/useRoles";
+import CreateCompanyDialog from "../../Create";
 
 interface Props {
   company: Company;
@@ -12,6 +15,8 @@ interface Props {
 }
 
 const CompanyInformation: React.FC<Props> = ({ company, totalCollaborators = 0 }) => {
+  const { isSecretary, isAdmin } = useUserRole();
+  const [isEditing, setIsEditing] = useState(false);
   const initials = company.name
     .split(" ")
     .slice(0, 2)
@@ -62,6 +67,18 @@ const CompanyInformation: React.FC<Props> = ({ company, totalCollaborators = 0 }
                       {totalCollaborators} Colaborador{totalCollaborators !== 1 ? 'es' : ''}
                     </Badge>
                   </div>
+
+                  {(isSecretary || isAdmin) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="text-greenPrimary"
+                      onClick={() => setIsEditing(true)}
+                    >
+                      <Edit2 className="mr-2 h-4 w-4" /> Editar
+                    </Button>
+                  )}
                 </div>
               </div>
 
@@ -108,6 +125,12 @@ const CompanyInformation: React.FC<Props> = ({ company, totalCollaborators = 0 }
           </div>
         </div>
       </Card>
+
+      <CreateCompanyDialog
+        isOpen={isEditing}
+        setIsOpen={setIsEditing}
+        company={company}
+      />
     </motion.div>
   );
 };

@@ -20,3 +20,5 @@ export interface CreateCompanyDto {
     phone: string;
     email: string;
 }
+
+export type UpdateCompanyDto = Partial<CreateCompanyDto>;
