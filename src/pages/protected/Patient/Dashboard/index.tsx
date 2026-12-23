@@ -5,6 +5,7 @@ import { StatsCards } from "@/components/Patients/Dashboard/StatsCards";
 import { useNavigate } from "react-router-dom";
 import { usePatientStats } from "@/hooks/Patient/usePatientStats";
 import useUserRole from "@/hooks/useRoles";
+import { isPediatricPatient } from "@/components/PediatricGrowth/growth.utils";
 
 export default function PatientDashboard({ patient }: { patient: Patient }) {
   const navigate = useNavigate();
@@ -47,6 +48,10 @@ export default function PatientDashboard({ patient }: { patient: Patient }) {
     navigate(`/pacientes/${patient.slug}/control-presion`);
   };
 
+  const handlePediatriaClick = () => {
+    navigate(`/pacientes/${patient.slug}/pediatria`);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header del Paciente */}
@@ -69,6 +74,8 @@ export default function PatientDashboard({ patient }: { patient: Patient }) {
         onCartonVerdeClick={handleCartonVerdeClick}
         onVacunacionClick={handleVacunacionClick}
         onControlPresionClick={handleControlPresionClick}
+        onPediatriaClick={handlePediatriaClick}
+        isPediatric={isPediatricPatient(patient.birthDate)}
         totalStudies={stats.totalStudies}
       />
     </div>
