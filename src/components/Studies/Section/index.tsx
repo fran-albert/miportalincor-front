@@ -31,6 +31,8 @@ import { getStudiesWithUrls } from "@/api/Study/get-studies-with-urls.action";
 import ExternalStudyDialog from "../Upload/external-study-dialog";
 import DeleteStudyDialog from "../Delete/dialog";
 import { UploadedImagesButton } from "../UploadedImagesButton";
+import { useStudyPreviewUrl } from "@/hooks/Study/useStudyPreviewUrl";
+import { downloadStudyFile, viewStudyFile } from "@/utils/studyPdf";
 import useUserRole from "@/hooks/useRoles";
 import LabCard from "@/components/Laboratories/Card/card";
 import { useBlodTest } from "@/hooks/Blod-Test/useBlodTest";
@@ -76,6 +78,13 @@ const StudiesSection: React.FC<StudiesSectionProps> = ({
     idStudies: studyIds,
   });
 
+  const selectedFile = selectedStudy && {
+    id: selectedStudy.id,
+    fileUrl: selectedStudy.signedUrl,
+    ultrasoundImages: selectedStudy.ultrasoundImages,
+  };
+  const previewUrl = useStudyPreviewUrl(selectedFile);
+
   if (!userData) return null;
 
   const handleNavigateToStudies = () => {
@@ -89,8 +98,17 @@ const StudiesSection: React.FC<StudiesSectionProps> = ({
   };
 
   const handleOpenInNewTab = () => {
-    if (selectedStudy?.signedUrl) {
-      window.open(selectedStudy.signedUrl, "_blank");
+    if (selectedFile) {
+      viewStudyFile(selectedFile);
+    }
+  };
+
+  const handleDownload = () => {
+    if (selectedStudy && selectedFile) {
+      downloadStudyFile(
+        selectedFile,
+        `${selectedStudy.note || selectedStudy.studyType?.name || "Estudio"} ${formatDate(selectedStudy.date)}`
+      );
     }
   };
 
@@ -430,11 +448,17 @@ const StudiesSection: React.FC<StudiesSectionProps> = ({
                 <div className="border rounded-lg overflow-hidden">
                   {selectedStudy.locationS3?.toLowerCase().endsWith('.pdf') ? (
                     // PDF - mostrar iframe embebido
-                    <iframe
-                      src={selectedStudy.signedUrl}
-                      className="w-full h-64"
-                      title={selectedStudy.studyType?.name || "Estudio PDF"}
-                    />
+                    previewUrl ? (
+                      <iframe
+                        src={previewUrl}
+                        className="w-full h-64"
+                        title={selectedStudy.studyType?.name || "Estudio PDF"}
+                      />
+                    ) : (
+                      <p className="flex h-64 items-center justify-center text-sm text-gray-500">
+                        Cargando el informe con las imágenes…
+                      </p>
+                    )
                   ) : (
                     // Imagen - mostrar directamente
                     <img
@@ -470,7 +494,7 @@ const StudiesSection: React.FC<StudiesSectionProps> = ({
                     <Button
                       variant="outline"
                       className="flex-1"
-                      onClick={handleOpenInNewTab}
+                      onClick={handleDownload}
                     >
                       <Download className="h-4 w-4 mr-2" />
                       Descargar
