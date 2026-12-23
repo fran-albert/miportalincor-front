@@ -81,7 +81,10 @@ export function EditCollaboratorComponent({ collaborator }: Props) {
   const [selectedState, setSelectedState] = useState<State | undefined>(
     collaborator.addressData?.city?.state
   );
-  const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+  const [startDate, setStartDate] = useState<Date | undefined>(() => {
+    const birthDate = getValidDateString(String(collaborator.birthDate));
+    return birthDate ? moment(`${birthDate}T12:00:00`).toDate() : undefined;
+  });
   const { updateCollaboratorMutation } = useCollaboratorMutations();
   const { promiseToast } = useToastContext();
   const { states } = useStatesHook();

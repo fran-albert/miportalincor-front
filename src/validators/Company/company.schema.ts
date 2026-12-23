@@ -6,7 +6,7 @@ export const companySchema = z.object({
     }),
     address: z.object({
         street: z.string().max(100, "Máximo 100 caracteres").optional(),
-        number: z.string().regex(/^\d+$/, "Solo números").optional(),
+        number: z.string().regex(/^\d*$/, "Solo números").optional(),
         description: z.string().max(100, "Máximo 100 caracteres").optional(),
         phoneNumber: z
           .string()
