@@ -19,6 +19,7 @@ import { PacsViewerButton } from "../PacsViewerButton";
 import { UploadedImagesButton } from "../UploadedImagesButton";
 import { StudiesWithURL } from "@/types/Study/Study";
 import { formatStudyCount, groupByMonthDesc } from "../studyGrouping";
+import { downloadStudyFile, viewStudyFile } from "@/utils/studyPdf";
 
 export interface TimelineStudy {
   id: number;
@@ -97,12 +98,6 @@ const StudyRow: React.FC<{
       canDeleteManualLaboratory ||
       canDeleteAsDoctor
     );
-
-  const openFile = () => {
-    if (study.fileUrl) {
-      window.open(study.fileUrl, "_blank");
-    }
-  };
 
   return (
     <div
@@ -184,7 +179,7 @@ const StudyRow: React.FC<{
                 variant="ghost"
                 size="sm"
                 className="h-8 w-8 p-0 hover:bg-blue-50 hover:text-blue-600"
-                onClick={openFile}
+                onClick={() => viewStudyFile(study)}
                 title="Ver estudio"
               >
                 <Eye className="h-4 w-4" />
@@ -193,7 +188,12 @@ const StudyRow: React.FC<{
                 variant="ghost"
                 size="sm"
                 className="h-8 w-8 p-0 hover:bg-green-50 hover:text-green-600"
-                onClick={openFile}
+                onClick={() =>
+                  downloadStudyFile(
+                    study,
+                    `${study.subtitle || study.title} ${study.dateLabel}`
+                  )
+                }
                 title="Descargar estudio"
               >
                 <Download className="h-4 w-4" />

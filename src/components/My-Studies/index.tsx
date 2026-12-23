@@ -11,6 +11,7 @@ import { formatDate } from "@/common/helpers/helpers";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { StudiesWithURL } from "@/types/Study/Study";
+import { viewStudyFile } from "@/utils/studyPdf";
 import { Search } from "@/components/ui/search";
 import {
   Pagination,
@@ -102,7 +103,13 @@ const MyStudiesCardComponent = ({ studies }: { studies: StudiesWithURL[] }) => {
                     <div className="flex flex-wrap gap-2">
                       {study.signedUrl && (
                         <Button
-                          onClick={() => window.open(study.signedUrl, "_blank")}
+                          onClick={() =>
+                            viewStudyFile({
+                              id: study.id,
+                              fileUrl: study.signedUrl,
+                              ultrasoundImages: study.ultrasoundImages,
+                            })
+                          }
                           variant="outline"
                           size="sm"
                         >
