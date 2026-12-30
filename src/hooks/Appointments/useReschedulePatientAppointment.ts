@@ -14,6 +14,9 @@ export const useReschedulePatientAppointment = () => {
         queryKey: ["patientAppointmentsByUserId"],
       });
       queryClient.invalidateQueries({ queryKey: ["availableSlots"] });
+      queryClient.invalidateQueries({
+        queryKey: ["publicAvailableSlotsBySpeciality"],
+      });
     },
   });
 };
