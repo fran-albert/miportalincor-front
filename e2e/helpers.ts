@@ -9,10 +9,10 @@ export const fakeJwt = (payload: {
   roles: string[];
   firstName?: string;
   lastName?: string;
-}): string => {
+}, now = Date.now()): string => {
   const encode = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString("base64url");
-  const exp = Math.floor(Date.now() / 1000) + 60 * 60;
+  const exp = Math.floor(now / 1000) + 60 * 60;
   return `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
     email: "",
     iss: "e2e",
@@ -21,8 +21,8 @@ export const fakeJwt = (payload: {
   })}.firma-e2e`;
 };
 
-export const loginAs = async (page: Page, token: string) => {
-  const exp = String(Date.now() + 60 * 60 * 1000);
+export const loginAs = async (page: Page, token: string, now = Date.now()) => {
+  const exp = String(now + 60 * 60 * 1000);
   await page.addInitScript(
     ([t, e]) => {
       window.localStorage.setItem("rememberMe", "true");

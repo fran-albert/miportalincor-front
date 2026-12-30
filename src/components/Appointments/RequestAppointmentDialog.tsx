@@ -34,7 +34,15 @@ import {
   useRequestAppointment,
   useRequestIntegralAppointment,
 } from "@/hooks/Appointments";
+import { useReschedulePatientAppointment } from "@/hooks/Appointments/useReschedulePatientAppointment";
+import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { getAppointmentRequestErrorMessage } from "./requestAppointmentError";
+import {
+  getPendingAppointmentNearby,
+  type PendingAppointmentNearby,
+} from "./pendingAppointmentNearby";
+import { PendingAppointmentDialog } from "./PendingAppointmentDialog";
 import type { PublicAppointmentDoctor, PublicAppointmentSlot } from "@/api/Appointments";
 import { addMonths, format, isAfter, isBefore, isValid, parse, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
@@ -130,7 +138,12 @@ export function RequestAppointmentDialog({
   const [modality, setModality] = useState<Modality>("standard");
   const [selectedIntegralDate, setSelectedIntegralDate] = useState<string | null>(null);
 
+  const [pending, setPending] = useState<PendingAppointmentNearby | null>(null);
+  const [changeError, setChangeError] = useState<string | null>(null);
+
   const requestMutation = useRequestAppointment();
+  const rescheduleMutation = useReschedulePatientAppointment();
+  const queryClient = useQueryClient();
   const integralMutation = useRequestIntegralAppointment();
 
   const minDate = useMemo(() => startOfDay(new Date()), []);
@@ -246,6 +259,8 @@ export function RequestAppointmentDialog({
   useEffect(() => {
     if (!open) {
       setStep("selection");
+      setPending(null);
+      setChangeError(null);
       setSelectedSpecialityId(null);
       setSelectedDoctorId(null);
       setSelectedDate(undefined);
@@ -348,8 +363,45 @@ export function RequestAppointmentDialog({
       });
       onOpenChange(false);
     } catch (error) {
+      const pendingAppointment = getPendingAppointmentNearby(error);
+      if (pendingAppointment) {
+        setChangeError(null);
+        setPending(pendingAppointment);
+        return;
+      }
       setBookingError(getAppointmentRequestErrorMessage(error));
     }
+  };
+
+  const handleChangePending = async () => {
+    if (!pending || !selectedDate || !selectedTime) return;
+
+    try {
+      setChangeError(null);
+      await rescheduleMutation.mutateAsync({
+        id: pending.id,
+        dto: {
+          date: format(selectedDate, "yyyy-MM-dd"),
+          hour: normalizeAppointmentHour(selectedTime),
+        },
+      });
+      toast.success("Cambiamos tu turno", {
+        description: `Ahora es el ${formatLongDate(selectedDate)} a las ${selectedTime} hs.`,
+      });
+      onOpenChange(false);
+    } catch (error) {
+      setChangeError(getAppointmentRequestErrorMessage(error));
+    }
+  };
+
+  const handlePickAnother = () => {
+    setPending(null);
+    setChangeError(null);
+    setSelectedTime(null);
+    void queryClient.invalidateQueries({
+      queryKey: ["publicAvailableSlotsBySpeciality"],
+    });
+    setStep("schedule");
   };
 
   const isConfirming = requestMutation.isPending || integralMutation.isPending;
@@ -863,6 +915,20 @@ export function RequestAppointmentDialog({
             </Button>
           )}
         </div>
+
+        {pending && selectedDate && selectedTime && (
+          <PendingAppointmentDialog
+            pending={pending}
+            doctorLabel={selectedDoctorLabel}
+            newDate={selectedDate}
+            newTime={selectedTime}
+            isChanging={rescheduleMutation.isPending}
+            error={changeError}
+            onChange={() => void handleChangePending()}
+            onKeep={() => onOpenChange(false)}
+            onPickAnother={handlePickAnother}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
