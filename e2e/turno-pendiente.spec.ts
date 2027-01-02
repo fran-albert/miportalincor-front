@@ -5,6 +5,11 @@ import { TURNOS_ORIGIN, fakeJwt, json, loginAs, mockApis } from "./helpers";
 const NOW = new Date("2027-03-01T10:00:00-03:00");
 const PENDING = { id: 321, date: "2027-03-08", hour: "09:00", canReschedule: true };
 
+const secretaryUrl = (request: string) =>
+  `https://wa.me/543465650200?text=${encodeURIComponent(
+    `Hola, tengo un turno con la Dra. Prueba el lunes 8 de marzo a las 09:00 y ${request}`,
+  )}`;
+
 const setup = async (
   page: Page,
   pendingAppointment = PENDING,
@@ -62,6 +67,9 @@ test("muestra los dos turnos y cambia el que tenía", async ({ page }, info) => 
   const { dialog, changes } = await setup(page);
   await expect(dialog).toContainText("Lunes 8 de marzo, 09:00 hs");
   await expect(dialog).toContainText("Miércoles 10 de marzo, 10:30 hs");
+  await expect(
+    dialog.getByRole("link", { name: "comunicate con la secretaría" }),
+  ).toHaveAttribute("href", secretaryUrl("necesito sacar otro sin perder ese."));
   await page.screenshot({ path: info.outputPath("aviso.png") });
   await dialog.getByRole("button", { name: "Cambiar mi turno" }).click();
   await expect(page.getByText("Cambiamos tu turno", { exact: true })).toBeVisible();
@@ -90,10 +98,14 @@ test("si el horario se ocupó, avisa y deja elegir otro", async ({ page }) => {
   await expect(page.getByText("Elegir fecha y horario")).toBeVisible();
 });
 
-test("un turno que no se puede mover deriva a la secretaría", async ({ page }) => {
+test("un turno que no se puede mover deriva a la secretaría", async ({ page }, info) => {
   const { dialog } = await setup(page, { ...PENDING, canReschedule: false });
   await expect(dialog).toContainText("comunicate con la secretaría");
   await expect(dialog.getByRole("button", { name: "Cambiar mi turno" })).toHaveCount(0);
+  const link = dialog.getByRole("link", { name: "Escribir a la secretaría" });
+  await expect(link).toHaveAttribute("href", secretaryUrl("quiero cambiarlo."));
+  await expect(link).toHaveAttribute("target", "_blank");
+  await page.screenshot({ path: info.outputPath("secretaria.png") });
   await dialog.getByRole("button", { name: "Entendido" }).click();
   await expect(dialog).toHaveCount(0);
 });

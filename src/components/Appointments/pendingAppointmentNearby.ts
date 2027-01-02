@@ -45,3 +45,10 @@ export const withArticle = (name: string): string => {
   if (/^dr\b/i.test(name)) return `el ${name}`;
   return name;
 };
+
+/** El mismo WhatsApp que muestra la web de turnos. */
+const SECRETARY_WHATSAPP = "543465650200";
+
+/** Abre el WhatsApp de la secretaría con el mensaje ya escrito. */
+export const secretaryWhatsappUrl = (message: string): string =>
+  `https://wa.me/${SECRETARY_WHATSAPP}?text=${encodeURIComponent(message)}`;
