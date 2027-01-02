@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
+  secretaryWhatsappUrl,
   withArticle,
   type PendingAppointmentNearby,
 } from "./pendingAppointmentNearby";
@@ -50,6 +51,9 @@ export function PendingAppointmentDialog({
   onPickAnother,
 }: PendingAppointmentDialogProps) {
   const { canReschedule } = pending;
+  const currentTurn = `Hola, tengo un turno con ${withArticle(doctorLabel)} el ${formatDay(
+    parseISO(pending.date),
+  ).toLowerCase()} a las ${pending.hour.slice(0, 5)}`;
 
   return (
     <AlertDialog open>
@@ -86,7 +90,18 @@ export function PendingAppointmentDialog({
 
         {canReschedule && (
           <p className="text-sm text-muted-foreground">
-            Si necesitás los dos, comunicate con la secretaría.
+            Si necesitás los dos,{" "}
+            <a
+              href={secretaryWhatsappUrl(
+                `${currentTurn} y necesito sacar otro sin perder ese.`,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-4"
+            >
+              comunicate con la secretaría
+            </a>
+            .
           </p>
         )}
 
@@ -99,6 +114,17 @@ export function PendingAppointmentDialog({
           >
             {canReschedule ? "Dejar el que tengo" : "Entendido"}
           </Button>
+          {!canReschedule && (
+            <Button asChild className="bg-greenPrimary hover:bg-greenPrimary/90">
+              <a
+                href={secretaryWhatsappUrl(`${currentTurn} y quiero cambiarlo.`)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Escribir a la secretaría
+              </a>
+            </Button>
+          )}
           {canReschedule && (
             <Button
               type="button"
